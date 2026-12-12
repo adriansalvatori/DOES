@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\PasskeyLoginController;
 use App\Http\Controllers\GoogleDriveAuthController;
 use App\Http\Controllers\MediaController;
 use App\Livewire\Auth\Login;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Mechanisms\HandleRequests\EndpointResolver;
+use Spatie\LaravelPasskeys\Http\Controllers\GeneratePasskeyAuthenticationOptionsController;
 
 // Public Client Portal Routes (Auto-authenticated via unique QR token)
 Route::get('/c/{token}', ClientPortal::class)->name('client.portal');
@@ -40,6 +42,10 @@ Route::middleware(['guest'])->group(function () {
     Route::get('/reset-password/{token}', function (Request $request, string $token) {
         return redirect()->route('login')->with('status', __('Recovery link validated.'));
     })->name('password.reset');
+
+    // Passkey sign-in (the challenge, then the signed answer).
+    Route::get('/passkeys/authentication-options', GeneratePasskeyAuthenticationOptionsController::class)->middleware('throttle:30,1')->name('passkeys.authentication_options');
+    Route::post('/passkeys/authenticate', PasskeyLoginController::class)->middleware('throttle:10,1')->name('passkeys.login');
 });
 
 // Demo Fast Switch / Login (Accessible directly from login buttons without guest-check redirect loops)

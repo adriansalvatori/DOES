@@ -496,6 +496,8 @@
                 </div>
             @endif
 
+            <livewire:settings.passkeys key="profile-passkeys" />
+
             <!-- Password Change Form -->
             <div class="bg-surface border border-line rounded-card p-5 space-y-5">
                 <div>

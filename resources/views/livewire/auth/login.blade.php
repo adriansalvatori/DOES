@@ -17,7 +17,33 @@
         </div>
 
         <!-- Login Form Card -->
-        <div class="bg-surface border border-line shadow-panel rounded-panel p-6 sm:p-7 space-y-5">
+        <div class="bg-surface border border-line shadow-panel rounded-panel p-6 sm:p-7 space-y-5"
+             x-data="{
+                passkeys: false,
+                passkeyBusy: false,
+                passkeyError: '',
+                init() {
+                    this.passkeys = !! window.KudosPasskeys?.supported();
+                    // Right after a refused passkey, wait for the person instead of offering autofill again.
+                    if (this.passkeys && ! @js(session()->has(\App\Http\Controllers\Auth\PasskeyLoginController::MESSAGE_KEY))) {
+                        window.KudosPasskeys.supportsAutofill().then((autofill) => autofill && this.signInWithPasskey(true)).catch(() => {});
+                    }
+                },
+                async signInWithPasskey(autofill = false) {
+                    this.passkeyError = '';
+                    this.passkeyBusy = ! autofill;
+                    try {
+                        const answer = await window.KudosPasskeys.signIn({ optionsUrl: @js(route('passkeys.authentication_options')), form: this.$refs.passkeyForm, remember: $wire.remember, autofill });
+                        if (! answer && ! autofill) {
+                            this.passkeyBusy = false;
+                            window.KudosPasskeys.supportsAutofill().then((ok) => ok && this.signInWithPasskey(true)).catch(() => {});
+                        }
+                    } catch (failure) {
+                        this.passkeyBusy = false;
+                        this.passkeyError = @js(__('That passkey did not work. Try again or use your password.'));
+                    }
+                },
+             }">
             
             <form wire:submit="login" class="space-y-4" x-data="{ showPassword: false }">
                 
@@ -36,6 +62,7 @@
                             id="email" 
                             required 
                             autofocus 
+                            autocomplete="username webauthn" 
                             placeholder="{{ __('your.email@kudos.com') }}"
                             class="ui-input pl-9 pr-3" />
                     </div>
@@ -98,6 +125,27 @@
                     <x-lucide-loader-2 class="w-4 h-4 animate-spin" wire:loading />
                     <span>{{ __('Sign in') }}</span>
                 </button>
+            </form>
+
+            <!-- Passkey sign-in: Face ID / Touch ID with Apple passwords, Google Password Manager, Windows Hello, 1Password -->
+            <div x-show="passkeys" x-cloak class="space-y-3">
+                <div class="flex items-center gap-3 text-meta text-ink-3" aria-hidden="true">
+                    <span class="h-px flex-1 bg-line"></span>{{ __('or') }}<span class="h-px flex-1 bg-line"></span>
+                </div>
+                <button type="button" class="ui-btn ui-btn-secondary w-full h-9" x-on:click="signInWithPasskey()" x-bind:disabled="passkeyBusy">
+                    <x-lucide-key-round class="w-4 h-4" aria-hidden="true" x-show="! passkeyBusy" />
+                    <x-lucide-loader-2 class="w-4 h-4 animate-spin" aria-hidden="true" x-show="passkeyBusy" x-cloak />
+                    <span>{{ __('Sign in with a passkey') }}</span>
+                </button>
+            </div>
+            @if($passkeyMessage = session(\App\Http\Controllers\Auth\PasskeyLoginController::MESSAGE_KEY))
+                <p class="text-meta text-danger" role="alert">{{ $passkeyMessage }}</p>
+            @endif
+            <p x-show="passkeyError" x-cloak class="text-meta text-danger" role="alert" x-text="passkeyError"></p>
+            <form x-ref="passkeyForm" method="POST" action="{{ route('passkeys.login') }}" class="hidden">
+                @csrf
+                <input type="hidden" name="start_authentication_response">
+                <input type="hidden" name="remember" value="0">
             </form>
 
             <!-- Quick Demo Accounts (Helper for quick testing) -->
