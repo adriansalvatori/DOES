@@ -31,7 +31,7 @@
         </button>
     </td>
     <td class="ov-c-processed relative" data-col="processed">@include('livewire.overview-page.partials.input', $input('production_processed_at', $row->processedAt, ['kind' => 'date', 'varies' => $row->varies('production_processed_at')]))</td>
-    <td @class(['ov-c-due relative', 'is-overdue' => $overdue]) data-col="due" @if($overdue) title="{{ __('Overdue') }}" @endif>@include('livewire.overview-page.partials.input', $input('promised_date', $workOrder->promised_date?->toDateString(), ['kind' => 'date']))</td>
+    <td @class(['ov-c-due relative', 'has-due' => $workOrder->promised_date !== null]) data-col="due" @if($overdue) title="{{ __('Overdue') }}" @endif>@include('livewire.overview-page.partials.input', $input('promised_date', $workOrder->promised_date?->toDateString(), ['kind' => 'date']))</td>
     <td class="ov-c-number" data-col="number">@include('livewire.overview-page.partials.input', $input('number', $workOrder->number, ['confirm' => __('WO #'), 'class' => 'is-wo', 'placeholder' => '+ '.__('WO')]))</td>
     <td class="ov-c-client" data-col="client">
         <a href="{{ route('work-orders.show', $workOrder) }}" wire:navigate class="flex min-w-0 items-center gap-1.5 rounded px-1 hover:underline" title="{{ __('Open work order') }}: {{ $client }}">

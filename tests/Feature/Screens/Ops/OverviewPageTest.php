@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Screens\Ops;
 
+use App\Application\Delivery\Queries\OverviewQuery;
 use App\Domain\Delivery\Enums\CloseReason;
 use App\Domain\Delivery\Enums\DeliverableStatus;
 use App\Domain\Delivery\Enums\FulfillmentMethod;
@@ -98,6 +99,32 @@ class OverviewPageTest extends DeliveryTestCase
         $this->assertSame(['WO 500'], $numbers());
     }
 
+    public function test_changing_a_filter_re_renders_the_lines_on_screen(): void
+    {
+        $this->workOrderWithPieces('WO 500', 1);
+        $other = WorkOrder::factory()->create(['number' => 'WO 501', 'description' => 'FUERZA LATINA SIGN']);
+        $this->deliverable(DeliverableStatus::IN_DESIGN, [], $other);
+
+        $page = Livewire::actingAs($this->manager())->test(OverviewPage::class)
+            ->assertSeeHtml('value="WO 500"')->assertSeeHtml('value="WO 501"');
+
+        $page->set('search', 'fuerza latina')->assertSeeHtml('value="WO 501"')->assertDontSeeHtml('value="WO 500"');
+        $page->call('clearFilter', 'search')->call('setTab', 'done')->assertDontSeeHtml('value="WO 501"');
+    }
+
+    public function test_a_set_due_date_is_always_red_and_an_empty_one_is_not(): void
+    {
+        $promised = $this->workOrderWithPieces('WO 500', 1);
+        $promised->forceFill(['promised_date' => now()->addMonth()->toDateString()])->save();
+        $open = WorkOrder::factory()->create(['number' => 'WO 501', 'promised_date' => null]);
+        $this->deliverable(DeliverableStatus::IN_DESIGN, [], $open);
+
+        $html = Livewire::actingAs($this->manager())->test(OverviewPage::class)->html();
+
+        $this->assertMatchesRegularExpression('/data-wo="'.$promised->id.'".*?<td class="ov-c-due relative has-due"/s', $html);
+        $this->assertMatchesRegularExpression('/data-wo="'.$open->id.'".*?<td class="ov-c-due relative" data-col="due"/s', $html);
+    }
+
     public function test_scrolling_renders_the_next_hundred_lines_only(): void
     {
         foreach (range(1, 102) as $index) {
@@ -109,7 +136,9 @@ class OverviewPageTest extends DeliveryTestCase
         $this->assertSame(102, $page->instance()->rows()->total());
 
         $page->call('loadMore')->assertSet('page', 2);
-        $this->assertSame(['WO 1002', 'WO 1001'], collect($page->instance()->rows()->items())->map(fn ($row) => $row->workOrder->number)->all(), 'The second chunk holds only the rest.');
+        $this->assertSame(['WO 1002', 'WO 1001'], collect(app(OverviewQuery::class)->run($page->instance()->filters(), 100, page: 2)->items())->map(fn ($row) => $row->workOrder->number)->all(), 'The appended chunk holds only the rest.');
+        $page->call('$refresh');
+        $this->assertCount(102, $page->instance()->rows()->items(), 'A full render shows everything loaded so far.');
 
         $page->call('loadMore')->assertSet('page', 2);
         $page->set('search', 'WO 10')->assertSet('page', 1);

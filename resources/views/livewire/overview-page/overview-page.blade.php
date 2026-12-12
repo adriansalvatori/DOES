@@ -13,6 +13,7 @@
 @endphp
 <div class="h-full flex flex-col gap-3 min-h-0"
      x-data="overviewGrid(@js($config))"
+     x-on:overview-start-over.window="$refs.scroller.scrollTop = 0; allOpen = false"
      x-on:keydown.window.meta.f.prevent="$refs.search.focus(); $refs.search.select()"
      x-on:keydown.window.ctrl.f.prevent="$refs.search.focus(); $refs.search.select()">
     <style>
@@ -115,7 +116,7 @@
                 </tr>
             </thead>
             <tbody x-ref="body">
-                @island(name: 'rows')
+                @island(name: 'rows', always: true)
                     @foreach($this->rows as $row)
                         @include('livewire.overview-page.partials.row', ['row' => $row, 'installationTypes' => $this->installationTypes])
                     @endforeach

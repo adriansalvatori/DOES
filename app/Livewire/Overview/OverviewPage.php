@@ -42,15 +42,15 @@ class OverviewPage extends Component
      */
     public const COLUMNS = [
         'toggle' => ['', 28, false],
-        'processed' => ['Processed', 92, true],
-        'due' => ['Due date', 96, true],
+        'processed' => ['Processed', 100, true],
+        'due' => ['Due date', 100, true],
         'number' => ['WO #', 84, true],
         'client' => ['Client', 220, true],
         'name' => ['Order name', 240, true],
         'designer' => ['Designer', 132, true],
         'production_note' => ['Prod./inst. note', 200, true],
         'estimate' => ['Est. / Inv.', 138, true],
-        'email' => ['Email', 92, true],
+        'email' => ['Email', 100, true],
         'installation' => ['Installation', 190, true],
         'checked' => ['Checked', 34, false],
         'delivery_note' => ['Delivery', 200, true],
@@ -92,6 +92,9 @@ class OverviewPage extends Component
     /** Last time this screen looked for lines changed elsewhere. */
     public string $checkedAt = '';
 
+    /** True only while loadMore renders the island in append mode: then just the new chunk is rendered. */
+    protected bool $appending = false;
+
     public function mount(): void
     {
         $this->guard();
@@ -108,28 +111,37 @@ class OverviewPage extends Component
     public function updating(string $property): void
     {
         if (! in_array($property, ['page', 'checkedAt'], true)) {
-            $this->page = 1;
+            $this->startOver();
         }
     }
 
     public function setTab(string $tab): void
     {
         $this->tab = in_array($tab, self::TABS, true) ? $tab : 'all';
-        $this->page = 1;
+        $this->startOver();
     }
 
     public function resetFilters(): void
     {
         $this->reset('search', 'workOrderNumber', 'clientId', 'assigneeId', 'installation', 'review', 'urgent', 'withDueDate');
-        $this->page = 1;
+        $this->startOver();
     }
 
     public function clearFilter(string $filter): void
     {
         if (in_array($filter, ['search', 'workOrderNumber', 'clientId', 'assigneeId', 'installation', 'review', 'urgent', 'withDueDate'], true)) {
             $this->reset($filter);
-            $this->page = 1;
+            $this->startOver();
         }
+    }
+
+    /**
+     * A new tab or filter shows its first 100 lines from the top.
+     */
+    private function startOver(): void
+    {
+        $this->page = 1;
+        $this->dispatch('overview-start-over');
     }
 
     /**
@@ -137,19 +149,25 @@ class OverviewPage extends Component
      */
     public function loadMore(): void
     {
-        if ($this->page * self::CHUNK < $this->rows->total()) {
+        if ($this->page * self::CHUNK < app(OverviewQuery::class)->run($this->filters(), 1)->total()) {
             $this->page++;
+            $this->appending = true;
             unset($this->rows);
         }
     }
 
     /**
+     * Every line loaded so far on a full render (a filter or tab change resets to the first 100); only the newest
+     * chunk while scrolling appends it.
+     *
      * @return LengthAwarePaginator<int, OverviewRow>
      */
     #[Computed]
     public function rows(): LengthAwarePaginator
     {
-        return app(OverviewQuery::class)->run($this->filters(), self::CHUNK, page: $this->page);
+        return $this->appending
+            ? app(OverviewQuery::class)->run($this->filters(), self::CHUNK, page: $this->page)
+            : app(OverviewQuery::class)->run($this->filters(), $this->page * self::CHUNK);
     }
 
     /**

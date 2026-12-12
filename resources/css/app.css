@@ -258,11 +258,18 @@ body {
     .ui-grid > tbody > tr.is-line.is-not-done > td {
         @apply bg-canvas text-ink-3;
     }
-    .ui-grid > tbody > tr.is-line > td.is-overdue {
+    /* Overview only: a set promise (due date) is always solid red, as in production. */
+    .ui-grid > tbody > tr.is-line > td.has-due {
         @apply bg-danger;
     }
-    .ui-grid > tbody > tr.is-line > td.is-overdue .ui-cell-input {
+    .ui-grid > tbody > tr.is-line > td.has-due .ui-cell-input {
         @apply font-bold text-white;
+    }
+    .ui-grid > tbody > tr.is-line > td.has-due .ui-cell-input:focus {
+        @apply text-ink;
+    }
+    .ui-grid > tbody > tr.is-line > td.has-due .ui-cell-input::-webkit-calendar-picker-indicator {
+        filter: invert(1);
     }
     .ui-grid > tbody > tr.is-detail > td {
         @apply bg-canvas;
