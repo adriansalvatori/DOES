@@ -308,6 +308,15 @@ body {
     }
 }
 
+/*
+ * A scrolling column never squeezes its children: they keep their natural height and the column scrolls.
+ * Without this, a child with overflow-hidden (a table card) shrinks to the viewport and clips its rows, so the page
+ * can't scroll (Settings > Users and roles and every page built as "h-full flex flex-col overflow-y-auto").
+ */
+.flex-col.overflow-y-auto > * {
+    flex-shrink: 0;
+}
+
 /* Data keeps DM Sans for now (116 bold mono usages; DM Mono has no bold), with aligned digits. */
 code, pre, .font-mono {
     font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif !important;
