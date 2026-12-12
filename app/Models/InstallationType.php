@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Domain\Delivery\Enums\FulfillmentMethod;
+use App\Enums\InstallationKind;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +19,8 @@ class InstallationType extends Model
 
     protected $fillable = [
         'name',
+        'kind',
+        'fulfillment_method',
         'color',
         'style_type',
         'bg_color',
@@ -29,6 +33,8 @@ class InstallationType extends Model
     protected $casts = [
         'is_active' => 'boolean',
         'sort_order' => 'integer',
+        'kind' => InstallationKind::class,
+        'fulfillment_method' => FulfillmentMethod::class,
     ];
 
     protected function name(): Attribute

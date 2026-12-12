@@ -6,6 +6,7 @@ use App\Domain\Delivery\Enums\FulfillmentMethod;
 use App\Domain\Delivery\Exceptions\WorkflowException;
 use App\Domain\Delivery\Models\WorkOrder;
 use App\Domain\Delivery\Support\DeliveryLog;
+use App\Domain\Delivery\Support\FulfillmentTags;
 use App\Domain\Delivery\Support\Roles;
 use App\Infrastructure\Legacy\LegacyProjection;
 use App\Models\Client;
@@ -72,6 +73,15 @@ class UpdateWorkOrderDetails
                 if ($old !== $new) {
                     $diff[$field] = ['old' => $old, 'new' => $new];
                     $workOrder->{$field} = $value;
+                }
+            }
+
+            if (isset($diff['fulfillment_method'])) {
+                $tags = app(FulfillmentTags::class)->withMethod($workOrder->installation_types, $workOrder->fulfillment_method);
+
+                if ($tags !== $workOrder->installation_types) {
+                    $diff['installation_types'] = ['old' => $workOrder->installation_types, 'new' => $tags];
+                    $workOrder->installation_types = $tags;
                 }
             }
 

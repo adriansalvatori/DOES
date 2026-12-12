@@ -54,7 +54,7 @@ class LegacyBackfillWorkOrdersTest extends TestCase
         $this->assertSame($newClient, $workOrder->client_id);
         $this->assertSame('EST-1', $workOrder->estimate_invoice_number);
         $this->assertSame('old note', $workOrder->notes);
-        $this->assertSame('2026-12-24', $workOrder->promised_date);
+        $this->assertNull($workOrder->promised_date, 'A Trello due date is internal; only the delivery date is promised to the client.');
         $this->assertSame(['INSTALACION'], json_decode($workOrder->installation_types, true));
         $this->assertSame('installation', $workOrder->fulfillment_method);
     }
@@ -148,10 +148,10 @@ class LegacyBackfillWorkOrdersTest extends TestCase
         $this->assertSame('2026-08-24', $due($untouched), 'With no activity the creation is the last activity.');
         $this->assertSame('2026-07-10', $due($inBacklog));
         $this->assertSame('2026-07-10', $due($done));
-        $this->assertSame('2026-11-23', $promised('WO 500'), 'The work order follows the latest activity of its open work.');
+        $this->assertSame('2026-07-15', $promised('WO 500'), 'The client promise is the delivery date, never moved.');
         $this->assertSame('2026-12-31', $promised('WO 501'));
-        $this->assertSame('2026-08-24', $promised('WO 502'));
+        $this->assertSame('', $promised('WO 502'), 'No delivery date, no promise.');
         $this->assertSame(3, $report['due_dates_rebased']);
-        $this->assertSame(2, $report['promised_dates_rebased']);
+        $this->assertArrayNotHasKey('promised_dates_rebased', $report);
     }
 }

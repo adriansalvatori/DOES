@@ -31,7 +31,7 @@ class LegacyBackfill
     private const PLACEHOLDER_WO_NUMBERS = ['', 'WO 00000'];
 
     /**
-     * Open work is due, and its work order promised, at least this many days after its last activity.
+     * Open work is due at least this many days after its last activity. Client promises are never moved.
      */
     public const DAYS_AFTER_LAST_ACTIVITY = 3;
 
@@ -64,7 +64,6 @@ class LegacyBackfill
             'tasks' => [],
             'elements' => [],
             'due_dates_rebased' => 0,
-            'promised_dates_rebased' => 0,
             'unmapped' => [],
         ];
 
@@ -699,11 +698,11 @@ class LegacyBackfill
     }
 
     /**
-     * Step h: open work in the workspace is due at least 3 days after its last activity, and its work order is promised
-     * at least 3 days after the last activity of its open work. Dates that are already later are kept, and work on
-     * hold keeps having no due date.
+     * Step h: open work in the workspace is due at least 3 days after its last activity. Dates that are already later
+     * are kept, and work on hold keeps having no due date. The work order's promised date is what was promised to the
+     * client, so it is never moved (owner, 2026-12-12).
      *
-     * @return array{due: int, promised: int} How many due dates and promised dates moved.
+     * @return array{due: int} How many due dates moved.
      */
     public function rebaseDueDates(): array
     {
@@ -720,7 +719,6 @@ class LegacyBackfill
             $activity = app(LastActivity::class)->forDeliverables($open->pluck('id')->map(fn ($id): int => (int) $id)->all());
             $floorOf = fn (int $id): ?Carbon => isset($activity[$id]) ? Carbon::instance($activity[$id])->startOfDay()->addDays(self::DAYS_AFTER_LAST_ACTIVITY) : null;
             $due = 0;
-            $promised = 0;
 
             foreach ($open as $row) {
                 $floor = $floorOf((int) $row->id);
@@ -732,22 +730,9 @@ class LegacyBackfill
                 $due++;
             }
 
-            foreach ($open->whereNotNull('work_order_id')->groupBy('work_order_id') as $workOrderId => $rows) {
-                $floor = $rows->map(fn (object $row): ?Carbon => $floorOf((int) $row->id))->filter()->max();
-                $promisedDate = DB::table('work_orders')->where('id', $workOrderId)->value('promised_date');
-
-                if ($floor === null || $promisedDate === null || Carbon::parse($promisedDate)->startOfDay()->gte($floor)) {
-                    continue;
-                }
-
-                DB::table('work_orders')->where('id', $workOrderId)->update(['promised_date' => $floor->toDateString()]);
-                $promised++;
-            }
-
             $this->report['due_dates_rebased'] = $due;
-            $this->report['promised_dates_rebased'] = $promised;
 
-            return ['due' => $due, 'promised' => $promised];
+            return ['due' => $due];
         });
     }
 
@@ -950,7 +935,8 @@ class LegacyBackfill
             'contact_id' => $pick('contact_id'),
             'description' => $pick('description'),
             'estimate_invoice_number' => ($estimate = $pick('estimate_invoice_number')) !== null ? trim((string) $estimate) : null,
-            'promised_date' => $pick('delivery_due_date') ?? $pick('current_due_date'),
+            // The client promise is the delivery date set in the Overview; a Trello card's due date is internal.
+            'promised_date' => $pick('delivery_due_date'),
             'fulfillment_method' => $this->fulfillmentMethodFor($installationTypes)?->value,
             'installation_types' => $installationTypes === [] ? null : json_encode($installationTypes),
             'notes' => $pick('delivery_note'),
@@ -1030,8 +1016,11 @@ class LegacyBackfill
             if (str_contains($label, 'INSTALACION')) {
                 return FulfillmentMethod::INSTALLATION;
             }
-            if (str_contains($label, 'CURRIER') || str_contains($label, 'COURIER')) {
+            if (str_contains($label, 'CURRIER') || str_contains($label, 'COURIER') || str_contains($label, 'FEDEX')) {
                 return FulfillmentMethod::SHIPPING;
+            }
+            if ($label === 'CLIENTE') {
+                return FulfillmentMethod::PICKUP;
             }
         }
 

@@ -7,7 +7,10 @@ use App\Application\Delivery\Data\OverviewRow;
 use App\Application\Delivery\Data\PromiseHealth;
 use App\Application\Delivery\Data\WorkOrderTab;
 use App\Application\Delivery\Queries\Support\WorkOrderTabExpression;
+use App\Domain\Delivery\Enums\Area;
+use App\Domain\Delivery\Enums\CloseReason;
 use App\Domain\Delivery\Enums\DeliverableFlag;
+use App\Domain\Delivery\Enums\DeliverableStatus;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\WorkOrder;
 use Carbon\CarbonInterface;
@@ -38,7 +41,7 @@ class OverviewQuery
     /**
      * @return LengthAwarePaginator<int, OverviewRow>
      */
-    public function run(OverviewFilters $filters = new OverviewFilters, int $perPage = 50, ?CarbonInterface $now = null): LengthAwarePaginator
+    public function run(OverviewFilters $filters = new OverviewFilters, int $perPage = 50, ?CarbonInterface $now = null, int $page = 1): LengthAwarePaginator
     {
         $now ??= now();
 
@@ -51,8 +54,41 @@ class OverviewQuery
                 ->with(['assignee', 'openBlock', 'openHold'])
                 ->orderBy('id')])
             ->orderByRaw(self::NEWEST_WORK_ORDER_FIRST)
-            ->paginate($perPage)
+            ->paginate($perPage, ['*'], 'page', max(1, $page))
             ->through(fn (WorkOrder $workOrder): OverviewRow => $this->row($workOrder, $now));
+    }
+
+    /**
+     * The ids of the first $limit work orders under these filters, in screen order (what an open Overview has loaded).
+     *
+     * @return list<int>
+     */
+    public function loadedIds(OverviewFilters $filters, int $limit): array
+    {
+        return WorkOrder::query()
+            ->tap(fn (Builder $query) => $this->applyFilters($query, $filters))
+            ->orderByRaw(self::NEWEST_WORK_ORDER_FIRST)
+            ->limit($limit)
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+    }
+
+    /**
+     * Of these work orders, the ones saved (or with a deliverable saved) after the given moment.
+     *
+     * @param  list<int>  $workOrderIds
+     * @return list<int>
+     */
+    public function changedSince(array $workOrderIds, string $moment): array
+    {
+        if ($workOrderIds === []) {
+            return [];
+        }
+
+        return DB::table('work_orders')->whereIn('id', $workOrderIds)->where('updated_at', '>', $moment)->pluck('id')
+            ->merge(DB::table('orders')->whereIn('work_order_id', $workOrderIds)->where('updated_at', '>', $moment)->pluck('work_order_id'))
+            ->map(fn ($id): int => (int) $id)->unique()->values()->all();
     }
 
     private function row(WorkOrder $workOrder, CarbonInterface $now): OverviewRow
@@ -84,7 +120,32 @@ class OverviewQuery
             ),
             reviewStatus: $firstNote('review_status'),
             varies: $this->varyingFields($deliverables),
+            stage: $this->stage($deliverables),
         );
+    }
+
+    /**
+     * Same rule as the tabs: the earliest unfinished deliverable decides (design → active, production or
+     * fulfillment → production). With nothing open it is done, or not_done when nothing was completed.
+     *
+     * @param  Collection<int, Deliverable>  $deliverables
+     */
+    private function stage(Collection $deliverables): string
+    {
+        $open = $deliverables->reject(fn (Deliverable $deliverable): bool => ($deliverable->status ?? DeliverableStatus::INTAKE) === DeliverableStatus::DONE);
+
+        if ($deliverables->isEmpty()) {
+            return 'active';
+        }
+
+        if ($open->isEmpty()) {
+            return $deliverables->contains(fn (Deliverable $deliverable): bool => in_array($deliverable->close_reason, [null, CloseReason::COMPLETED], true)) ? 'done' : 'not_done';
+        }
+
+        $earliest = $open->map(fn (Deliverable $deliverable): DeliverableStatus => $deliverable->status ?? DeliverableStatus::INTAKE)
+            ->sortBy(fn (DeliverableStatus $status): int => $status->position())->first();
+
+        return in_array($earliest, DeliverableStatus::inArea(Area::DESIGN), true) ? 'active' : 'production';
     }
 
     /**
@@ -131,34 +192,6 @@ class OverviewQuery
         ];
     }
 
-    /**
-     * A fingerprint per work order that changes whenever it or one of its deliverables is saved, so an open
-     * Overview can tell which lines someone else changed.
-     *
-     * @param  list<int>  $workOrderIds
-     * @return array<int, string>
-     */
-    public function versions(array $workOrderIds): array
-    {
-        if ($workOrderIds === []) {
-            return [];
-        }
-
-        $deliverables = DB::table('orders')
-            ->whereIn('work_order_id', $workOrderIds)
-            ->whereNull('deleted_at')
-            ->groupBy('work_order_id')
-            ->selectRaw('work_order_id, MAX(updated_at) as touched, COUNT(*) as total')
-            ->get()
-            ->keyBy('work_order_id');
-
-        return DB::table('work_orders')
-            ->whereIn('id', $workOrderIds)
-            ->pluck('updated_at', 'id')
-            ->mapWithKeys(fn ($touched, $id): array => [(int) $id => $touched.'|'.($deliverables[$id]->touched ?? '').'|'.($deliverables[$id]->total ?? 0)])
-            ->all();
-    }
-
     private function dateAttribute(Deliverable $deliverable, string $attribute): ?string
     {
         $value = $deliverable->getAttribute($attribute);
@@ -197,6 +230,7 @@ class OverviewQuery
                 fn (Builder $deliverables) => $deliverables->where('review_status', $filters->review),
             ))
             ->when($filters->workOrderId !== null, fn (Builder $inner) => $inner->whereKey($filters->workOrderId))
+            ->when($filters->workOrderIds !== null, fn (Builder $inner) => $inner->whereKey($filters->workOrderIds))
             ->when(filled($filters->workOrderNumber), fn (Builder $inner) => $inner->where('number', 'like', '%'.trim((string) $filters->workOrderNumber).'%'))
             ->when($filters->clientId !== null, fn (Builder $inner) => $inner->where('client_id', $filters->clientId))
             ->when($filters->assigneeId !== null, fn (Builder $inner) => $inner->whereHas(

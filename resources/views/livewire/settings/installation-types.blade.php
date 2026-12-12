@@ -63,6 +63,12 @@
                                 {{ $item->name }}
                             </span>
 
+                            @if($item->kind)
+                                <span class="text-meta text-ink-2 shrink-0">{{ $item->kind->label() }}@if($item->fulfillment_method) · {{ $item->fulfillment_method->label() }}@endif</span>
+                            @else
+                                <x-ui.tag tone="warn">{{ __('No kind') }}</x-ui.tag>
+                            @endif
+
                             @if(!$item->is_active)
                                 <x-ui.tag tone="neutral">{{ __('Inactive') }}</x-ui.tag>
                             @endif
@@ -133,6 +139,32 @@
                         @if($editingId)
                             <span class="text-meta text-ink-3 mt-0.5 block">{{ __('If you rename it, every existing order with this value updates automatically.') }}</span>
                         @endif
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="installation-kind" class="block text-meta text-ink-2 mb-1">{{ __('What it says') }}</label>
+                            <select id="installation-kind" wire:model.live="kind" class="ui-select">
+                                <option value="">{{ __('Not set') }}</option>
+                                @foreach(\App\Enums\InstallationKind::cases() as $kindOption)
+                                    <option value="{{ $kindOption->value }}">{{ $kindOption->label() }}</option>
+                                @endforeach
+                            </select>
+                            @error('kind') <span class="text-meta text-danger mt-0.5 block">{{ $message }}</span> @enderror
+                        </div>
+                        @if($kind === \App\Enums\InstallationKind::FULFILLMENT->value)
+                            <div>
+                                <label for="installation-fulfillment" class="block text-meta text-ink-2 mb-1">{{ __('Fulfillment method') }}</label>
+                                <select id="installation-fulfillment" wire:model="fulfillment_method" class="ui-select">
+                                    <option value="">{{ __('Choose…') }}</option>
+                                    @foreach(\App\Domain\Delivery\Enums\FulfillmentMethod::cases() as $methodOption)
+                                        <option value="{{ $methodOption->value }}">{{ $methodOption->label() }}</option>
+                                    @endforeach
+                                </select>
+                                @error('fulfillment_method') <span class="text-meta text-danger mt-0.5 block">{{ $message }}</span> @enderror
+                            </div>
+                        @endif
+                        <p class="col-span-2 text-meta text-ink-3">{{ __('"How it gets there" tags set the work order\'s fulfillment method; a work order has only one.') }}</p>
                     </div>
 
                     <div class="space-y-1.5">

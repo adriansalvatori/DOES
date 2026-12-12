@@ -67,6 +67,11 @@ return [
         'reviewer' => 'Reviewer',
         'manager' => 'Manager',
     ],
+    'installation_kind' => [
+        'fulfillment' => 'How it gets there',
+        'producer' => 'Who makes it',
+        'heads_up' => 'Heads-up',
+    ],
     'fulfillment_method' => [
         'delivery' => 'Delivery',
         'installation' => 'Installation',

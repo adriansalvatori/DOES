@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Domain\Delivery\Enums\FulfillmentMethod;
+use App\Domain\Delivery\Models\WorkOrder;
+use App\Enums\InstallationKind;
 use App\Livewire\Overview\OverviewIndex;
 use App\Livewire\Settings\InstallationTypes;
 use App\Models\InstallationType;
@@ -345,5 +348,38 @@ class InstallationTypesTest extends TestCase
         $order->refresh();
         $this->assertContains('NEW MULTI TYPE', $order->installation_types);
         $this->assertNotContains('OLD MULTI TYPE', $order->installation_types);
+    }
+
+    public function test_seeded_types_know_what_they_say_and_how_it_gets_there_types_name_their_method(): void
+    {
+        $kinds = InstallationType::query()->get()->mapWithKeys(fn (InstallationType $type): array => [$type->name => [$type->kind?->value, $type->fulfillment_method?->value]]);
+
+        $this->assertSame(['fulfillment', 'installation'], $kinds['INSTALACION']);
+        $this->assertSame(['fulfillment', 'shipping'], $kinds['ENVIAR CURRIER']);
+        $this->assertSame(['fulfillment', 'pickup'], $kinds['CLIENTE']);
+    }
+
+    public function test_a_type_can_be_set_as_how_it_gets_there_with_a_method_and_renames_reach_work_orders(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+        $type = InstallationType::query()->create(['name' => 'LOCAL PICKUP', 'color' => '#111111', 'style_type' => 'solid', 'bg_color' => '#111111', 'text_color' => '#ffffff', 'border_color' => '#111111', 'is_active' => true]);
+        $workOrder = WorkOrder::factory()->create(['installation_types' => ['LOCAL PICKUP', 'PICASSO']]);
+
+        Livewire::actingAs($user)->test(InstallationTypes::class)
+            ->call('openEditModal', $type->id)
+            ->set('kind', InstallationKind::FULFILLMENT->value)
+            ->call('save')->assertHasErrors('fulfillment_method')
+            ->set('fulfillment_method', FulfillmentMethod::PICKUP->value)
+            ->set('name', 'PICKUP AT SHOP')
+            ->call('save')->assertHasNoErrors();
+
+        $type->refresh();
+        $this->assertSame([InstallationKind::FULFILLMENT, FulfillmentMethod::PICKUP], [$type->kind, $type->fulfillment_method]);
+        $this->assertSame(['PICKUP AT SHOP', 'PICASSO'], $workOrder->fresh()->installation_types);
+
+        Livewire::actingAs($user)->test(InstallationTypes::class)
+            ->call('openEditModal', $type->id)->assertSet('kind', 'fulfillment')->assertSet('fulfillment_method', 'pickup')
+            ->set('kind', InstallationKind::PRODUCER->value)->call('save');
+        $this->assertNull($type->fresh()->fulfillment_method, 'Only "how it gets there" types carry a method.');
     }
 }

@@ -42,7 +42,7 @@ class NavigationShellTest extends TestCase
         }
 
         $designerHrefs = $this->hrefs(array_merge(...$navigation->primaryGroups(User::factory()->designer()->make())));
-        $this->assertSame(['/', '/board', '/work-orders', '/clients', '/contacts', '/pricing', '/design-resources'], $designerHrefs);
+        $this->assertSame(['/', '/board', '/plan-week', '/work-orders', '/clients', '/contacts', '/pricing', '/design-resources'], $designerHrefs, 'Designers plan their own row in Plan week.');
 
         $leadDesignerHrefs = $this->hrefs(array_merge(...$navigation->primaryGroups(User::factory()->designer()->make(['is_lead' => true]))));
         $this->assertContains('/plan-week', $leadDesignerHrefs);

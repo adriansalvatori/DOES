@@ -10,6 +10,7 @@ final readonly class OverviewFilters
      * @param  ?string  $review  CS, CAMILA, or "NONE" for work orders whose estimate nobody reviewed yet.
      * @param  bool  $urgent  Only work orders with an open urgent deliverable. Combines with the tab.
      * @param  bool  $withDueDate  Only work orders with a promised date. Combines with the tab.
+     * @param  ?list<int>  $workOrderIds  Only these work orders (to refresh lines already on screen).
      */
     public function __construct(
         public string $tab = 'all',
@@ -22,6 +23,7 @@ final readonly class OverviewFilters
         public ?string $review = null,
         public bool $urgent = false,
         public bool $withDueDate = false,
+        public ?array $workOrderIds = null,
     ) {}
 
     /**
@@ -29,6 +31,6 @@ final readonly class OverviewFilters
      */
     public function onTab(string $tab): self
     {
-        return new self($tab, $this->search, $this->workOrderNumber, $this->clientId, $this->assigneeId, $this->installation, $this->workOrderId, $this->review, $this->urgent, $this->withDueDate);
+        return new self($tab, $this->search, $this->workOrderNumber, $this->clientId, $this->assigneeId, $this->installation, $this->workOrderId, $this->review, $this->urgent, $this->withDueDate, $this->workOrderIds);
     }
 }

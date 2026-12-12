@@ -2,9 +2,13 @@
 
 namespace App\Livewire\Settings;
 
+use App\Domain\Delivery\Enums\FulfillmentMethod;
+use App\Domain\Delivery\Models\WorkOrder;
+use App\Enums\InstallationKind;
 use App\Models\InstallationType;
 use App\Models\Order;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -31,6 +35,12 @@ class InstallationTypes extends Component
 
     public bool $is_active = true;
 
+    /** What the tag says: how it gets there, who makes it, or a heads-up (InstallationKind). */
+    public string $kind = '';
+
+    /** For "how it gets there" tags: the work order fulfillment method it stands for. */
+    public string $fulfillment_method = '';
+
     public function mount(): void
     {
         $user = Auth::user();
@@ -49,6 +59,8 @@ class InstallationTypes extends Component
             'text_color' => 'required|string|max:100',
             'border_color' => 'required|string|max:100',
             'is_active' => 'boolean',
+            'kind' => ['nullable', Rule::enum(InstallationKind::class)],
+            'fulfillment_method' => ['nullable', Rule::requiredIf($this->kind === InstallationKind::FULFILLMENT->value), Rule::enum(FulfillmentMethod::class)],
         ];
     }
 
@@ -84,7 +96,7 @@ class InstallationTypes extends Component
 
     public function openCreateModal(): void
     {
-        $this->reset(['editingId', 'name', 'main_color', 'style_type', 'bg_color', 'text_color', 'border_color', 'is_active']);
+        $this->reset(['editingId', 'name', 'main_color', 'style_type', 'bg_color', 'text_color', 'border_color', 'is_active', 'kind', 'fulfillment_method']);
         $this->main_color = '#0284C7';
         $this->style_type = 'solid';
         $this->is_active = true;
@@ -103,6 +115,8 @@ class InstallationTypes extends Component
         $this->text_color = $item->text_color ?: '#FFFFFF';
         $this->border_color = $item->border_color ?: $this->main_color;
         $this->is_active = (bool) $item->is_active;
+        $this->kind = $item->kind?->value ?? '';
+        $this->fulfillment_method = $item->fulfillment_method?->value ?? '';
         $this->showModal = true;
     }
 
@@ -116,6 +130,8 @@ class InstallationTypes extends Component
         $validated['text_color'] = $this->text_color;
         $validated['border_color'] = $this->border_color;
         $validated['is_active'] = $this->is_active;
+        $validated['kind'] = filled($this->kind) ? $this->kind : null;
+        $validated['fulfillment_method'] = $this->kind === InstallationKind::FULFILLMENT->value && filled($this->fulfillment_method) ? $this->fulfillment_method : null;
 
         if ($this->editingId) {
             $item = InstallationType::findOrFail($this->editingId);
@@ -125,6 +141,12 @@ class InstallationTypes extends Component
             // Appwide sync: update orders if name was renamed
             if ($oldName && $oldName !== $validated['name']) {
                 Order::where('installation_type', $oldName)->update(['installation_type' => $validated['name']]);
+                WorkOrder::query()->whereJsonContains('installation_types', $oldName)->chunkById(100, function ($workOrders) use ($oldName, $validated) {
+                    foreach ($workOrders as $workOrder) {
+                        $types = array_map(fn ($type) => $type === $oldName ? $validated['name'] : $type, $workOrder->installation_types ?? []);
+                        $workOrder->forceFill(['installation_types' => array_values(array_unique($types))])->save();
+                    }
+                });
                 Order::whereJsonContains('installation_types', $oldName)->chunkById(100, function ($orders) use ($oldName, $validated) {
                     foreach ($orders as $order) {
                         $types = $order->installation_types ?? [];
@@ -147,7 +169,7 @@ class InstallationTypes extends Component
         $this->dispatch('installation-types-updated');
 
         $this->showModal = false;
-        $this->reset(['editingId', 'name', 'main_color', 'style_type', 'bg_color', 'text_color', 'border_color', 'is_active']);
+        $this->reset(['editingId', 'name', 'main_color', 'style_type', 'bg_color', 'text_color', 'border_color', 'is_active', 'kind', 'fulfillment_method']);
     }
 
     public function delete(int $id): void

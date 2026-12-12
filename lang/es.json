@@ -3515,5 +3515,14 @@
     "The passkey request expired. Try again.": "La solicitud de la llave de acceso expiró. Inténtalo de nuevo.",
     "This browser cannot create passkeys. Try Safari, Chrome, Edge or Firefox on an up-to-date device.": "Este navegador no puede crear llaves de acceso. Prueba Safari, Chrome, Edge o Firefox en un dispositivo actualizado.",
     "This device already has a passkey for DOES.": "Este dispositivo ya tiene una llave de acceso para DOES.",
-    "This device could not create a passkey. Try again or use another device.": "Este dispositivo no pudo crear la llave de acceso. Inténtalo de nuevo o usa otro dispositivo."
+    "This device could not create a passkey. Try again or use another device.": "Este dispositivo no pudo crear la llave de acceso. Inténtalo de nuevo o usa otro dispositivo.",
+    "\"How it gets there\" tags set the work order's fulfillment method; a work order has only one.": "Las etiquetas de \"Cómo llega\" definen el método de entrega de la orden de trabajo; cada orden tiene solo una.",
+    "Back to default": "Volver a lo predeterminado",
+    "Choose…": "Elegir…",
+    "Columns": "Columnas",
+    "Manage types": "Administrar tipos",
+    "No kind": "Sin tipo",
+    "Pinned columns stay on screen while you scroll sideways.": "Las columnas fijadas se quedan en pantalla al desplazarte hacia los lados.",
+    "What it says": "Qué indica",
+    "one": "una"
 }

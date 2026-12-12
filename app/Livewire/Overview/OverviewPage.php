@@ -2,24 +2,34 @@
 
 namespace App\Livewire\Overview;
 
+use App\Application\Delivery\Actions\AssignDeliverable;
+use App\Application\Delivery\Actions\UpdateOverviewLineFields;
+use App\Application\Delivery\Actions\UpdateWorkOrderOverviewFields;
 use App\Application\Delivery\Data\OverviewFilters;
 use App\Application\Delivery\Data\OverviewRow;
 use App\Application\Delivery\Queries\OverviewQuery;
+use App\Domain\Delivery\Exceptions\WorkflowException;
+use App\Domain\Delivery\Models\Deliverable;
+use App\Domain\Delivery\Models\WorkOrder;
+use App\Enums\InstallationKind;
 use App\Enums\UserRole;
 use App\Models\Client;
 use App\Models\InstallationType;
 use App\Models\User;
 use App\Support\TitleCase;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Gabriela's Excel-style screen: one line per work order (a child component each, so an edit re-renders only its
- * line) with an accordion of its deliverables. Loads 100 lines at a time as you scroll and checks every 30 seconds
- * which lines someone else changed. Admin and coordinator only.
+ * Gabriela's Excel-style screen: one line per work order with an accordion of its deliverables. Lines are plain rows
+ * inside the "rows" island; scrolling appends the next 100 without touching the ones on screen. Cells save on their
+ * own (renderless) and get back the line's fresh HTML, and every 30 seconds the screen asks which lines someone else
+ * changed. Admin and coordinator only.
  */
 class OverviewPage extends Component
 {
@@ -28,26 +38,26 @@ class OverviewPage extends Component
     public const TABS = OverviewQuery::TABS;
 
     /**
-     * The columns frozen on the left from 1024px up: [left offset, width] in pixels.
+     * Columns in screen order: key => [label translation key, width in px, can be pinned].
      */
-    public const FROZEN = [
-        'toggle' => [0, 28],
-        'processed' => [28, 100],
-        'due' => [128, 108],
-        'number' => [236, 88],
-        'client' => [324, 164],
-        'name' => [488, 188],
+    public const COLUMNS = [
+        'toggle' => ['', 28, false],
+        'processed' => ['Processed', 92, true],
+        'due' => ['Due date', 96, true],
+        'number' => ['WO #', 84, true],
+        'client' => ['Client', 220, true],
+        'name' => ['Order name', 240, true],
+        'designer' => ['Designer', 132, true],
+        'production_note' => ['Prod./inst. note', 200, true],
+        'estimate' => ['Est. / Inv.', 138, true],
+        'email' => ['Email', 92, true],
+        'installation' => ['Installation', 190, true],
+        'checked' => ['Checked', 34, false],
+        'delivery_note' => ['Delivery', 200, true],
+        'status' => ['Status', 220, false],
     ];
 
-    /**
-     * Inline position and width of a frozen column, shared by the header and every line.
-     */
-    public static function frozen(string $column): string
-    {
-        [$left, $width] = self::FROZEN[$column];
-
-        return "left: {$left}px; width: {$width}px; min-width: {$width}px; max-width: {$width}px;";
-    }
+    public const DEFAULT_PINS = ['number', 'client'];
 
     #[Url(as: 'tab')]
     public string $tab = 'all';
@@ -76,24 +86,16 @@ class OverviewPage extends Component
     #[Url(as: 'due')]
     public bool $withDueDate = false;
 
-    #[Url(as: 'expand')]
-    public bool $expandAll = false;
+    /** The chunk the "rows" island renders: 1 on a full render, then 2, 3... as the list is scrolled. */
+    public int $page = 1;
 
-    public int $limit = self::CHUNK;
-
-    /**
-     * The fingerprint of each line on screen when it was last rendered.
-     *
-     * @var array<int, string>
-     */
-    public array $versions = [];
-
-    public int $total = 0;
+    /** Last time this screen looked for lines changed elsewhere. */
+    public string $checkedAt = '';
 
     public function mount(): void
     {
-        $user = Auth::user();
-        abort_unless($user !== null && $user->hasRole(UserRole::ADMIN, UserRole::COORDINATOR), 403);
+        $this->guard();
+        $this->checkedAt = now()->toDateTimeString();
 
         // Old links used the toggles as tabs.
         if ($this->tab === 'urgent') {
@@ -105,56 +107,39 @@ class OverviewPage extends Component
 
     public function updating(string $property): void
     {
-        if (! in_array($property, ['limit', 'versions', 'total', 'expandAll'], true)) {
-            $this->limit = self::CHUNK;
+        if (! in_array($property, ['page', 'checkedAt'], true)) {
+            $this->page = 1;
         }
     }
 
     public function setTab(string $tab): void
     {
         $this->tab = in_array($tab, self::TABS, true) ? $tab : 'all';
-        $this->limit = self::CHUNK;
+        $this->page = 1;
     }
 
     public function resetFilters(): void
     {
         $this->reset('search', 'workOrderNumber', 'clientId', 'assigneeId', 'installation', 'review', 'urgent', 'withDueDate');
-        $this->limit = self::CHUNK;
+        $this->page = 1;
     }
 
     public function clearFilter(string $filter): void
     {
         if (in_array($filter, ['search', 'workOrderNumber', 'clientId', 'assigneeId', 'installation', 'review', 'urgent', 'withDueDate'], true)) {
             $this->reset($filter);
-            $this->limit = self::CHUNK;
-        }
-    }
-
-    public function loadMore(): void
-    {
-        if ($this->limit < $this->rows->total()) {
-            $this->limit += self::CHUNK;
+            $this->page = 1;
         }
     }
 
     /**
-     * Called every 30 seconds while the tab is visible and nobody is typing in a cell. Lines that someone else
-     * changed re-render on their own; the page itself only re-renders when lines came or went.
+     * The next 100 lines. Called with wire:island.append, so only they are rendered and sent.
      */
-    public function checkForChanges(): void
+    public function loadMore(): void
     {
-        $current = app(OverviewQuery::class)->versions(array_keys($this->versions));
-        $total = app(OverviewQuery::class)->run($this->filters(), 1)->total();
-
-        foreach ($current as $workOrderId => $version) {
-            if (($this->versions[$workOrderId] ?? null) !== $version) {
-                $this->versions[$workOrderId] = $version;
-                $this->dispatch("overview-line-stale.{$workOrderId}");
-            }
-        }
-
-        if ($total === $this->total && count($current) === count($this->versions)) {
-            $this->skipRender();
+        if ($this->page * self::CHUNK < $this->rows->total()) {
+            $this->page++;
+            unset($this->rows);
         }
     }
 
@@ -164,7 +149,7 @@ class OverviewPage extends Component
     #[Computed]
     public function rows(): LengthAwarePaginator
     {
-        return app(OverviewQuery::class)->run($this->filters(), $this->limit);
+        return app(OverviewQuery::class)->run($this->filters(), self::CHUNK, page: $this->page);
     }
 
     /**
@@ -189,6 +174,91 @@ class OverviewPage extends Component
             urgent: $this->urgent,
             withDueDate: $this->withDueDate,
         );
+    }
+
+    /**
+     * Saves one cell. Work order columns go through UpdateWorkOrderOverviewFields, the per-line notes, dates, checkmark
+     * and estimate review through UpdateOverviewLineFields (all deliverables, or one from the accordion).
+     *
+     * @return array{ok: bool, value?: mixed, message?: string, row?: string, detail?: string|null}
+     */
+    #[Renderless]
+    public function saveField(int $workOrderId, string $field, mixed $value, ?int $deliverableId = null): array
+    {
+        $this->guard();
+        $workOrder = WorkOrder::query()->findOrFail($workOrderId);
+
+        return $this->attempt($workOrderId, function () use ($workOrder, $field, $value, $deliverableId): mixed {
+            if (in_array($field, UpdateWorkOrderOverviewFields::FIELDS, true)) {
+                $diff = app(UpdateWorkOrderOverviewFields::class)($workOrder, [$field => $value], Auth::user());
+
+                return array_key_exists($field, $diff) ? $diff[$field]['new'] : $this->storedValue($workOrder->refresh(), $field);
+            }
+
+            $only = $deliverableId !== null ? Deliverable::query()->findOrFail($deliverableId) : null;
+            $diff = app(UpdateOverviewLineFields::class)($workOrder, [$field => $value], Auth::user(), $only);
+
+            return array_key_exists($field, $diff) ? $diff[$field]['new'] : $value;
+        }, withDetail: $deliverableId !== null);
+    }
+
+    /**
+     * Hands the open deliverables of the line (or one of them) to a designer, or clears the designer.
+     *
+     * @return array{ok: bool, message?: string, row?: string, detail?: string|null}
+     */
+    #[Renderless]
+    public function assignDesigner(int $workOrderId, ?int $userId, ?int $deliverableId = null): array
+    {
+        $this->guard();
+        $assignee = $userId !== null ? User::query()->designTeam()->findOrFail($userId) : null;
+        $deliverables = Deliverable::query()
+            ->where('work_order_id', $workOrderId)
+            ->when($deliverableId !== null, fn ($query) => $query->whereKey($deliverableId))
+            ->get()
+            ->reject(fn (Deliverable $deliverable): bool => (bool) $deliverable->status?->isClosed());
+
+        return $this->attempt($workOrderId, function () use ($deliverables, $assignee): null {
+            $deliverables->each(fn (Deliverable $deliverable): bool => app(AssignDeliverable::class)($deliverable, $assignee, Auth::user()));
+
+            return null;
+        }, withDetail: true);
+    }
+
+    /**
+     * The accordion of each line: its deliverables, rendered when it is opened.
+     *
+     * @param  list<int>  $workOrderIds
+     * @return array<int, string>
+     */
+    #[Renderless]
+    public function deliverables(array $workOrderIds): array
+    {
+        $this->guard();
+
+        return collect($this->freshRows(array_slice(array_map('intval', $workOrderIds), 0, 300)))
+            ->mapWithKeys(fn (OverviewRow $row): array => [$row->workOrder->getKey() => $this->detailHtml($row)])
+            ->all();
+    }
+
+    /**
+     * Lines among the loaded ones that someone saved since the last look, as fresh HTML. Renders nothing itself.
+     *
+     * @return array{rows: array<int, string>, total: int}
+     */
+    #[Renderless]
+    public function checkForChanges(): array
+    {
+        $this->guard();
+        $query = app(OverviewQuery::class);
+        $since = $this->checkedAt;
+        $this->checkedAt = now()->toDateTimeString();
+        $changed = $query->changedSince($query->loadedIds($this->filters(), $this->page * self::CHUNK), $since);
+
+        return [
+            'rows' => collect($this->freshRows($changed))->mapWithKeys(fn (OverviewRow $row): array => [$row->workOrder->getKey() => $this->rowHtml($row)])->all(),
+            'total' => $query->run($this->filters(), 1)->total(),
+        ];
     }
 
     /**
@@ -239,21 +309,97 @@ class OverviewPage extends Component
     }
 
     /**
-     * @return list<string>
+     * Active installation types with their colors and kind, for the cell pills and the picker.
+     *
+     * @return list<array{name: string, kind: ?string, style: string}>
      */
     #[Computed]
     public function installationTypes(): array
     {
-        return InstallationType::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->pluck('name')->all();
+        return InstallationType::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get()
+            ->map(fn (InstallationType $type): array => ['name' => (string) $type->name, 'kind' => $type->kind?->value, 'style' => $type->getInlineBadgeStyle()])
+            ->all();
+    }
+
+    /**
+     * The picker groups, in the order they read best.
+     *
+     * @return array<string, string>
+     */
+    public function installationGroups(): array
+    {
+        return [
+            InstallationKind::FULFILLMENT->value => InstallationKind::FULFILLMENT->label(),
+            InstallationKind::PRODUCER->value => InstallationKind::PRODUCER->label(),
+            InstallationKind::HEADS_UP->value => InstallationKind::HEADS_UP->label(),
+            '' => __('Other'),
+        ];
     }
 
     public function render()
     {
-        $rows = $this->rows;
-        $this->total = $rows->total();
-        $this->versions = app(OverviewQuery::class)->versions(array_map(fn (OverviewRow $row): int => $row->workOrder->getKey(), $rows->items()));
-
         return view('livewire.overview-page.overview-page')
             ->layout('components.layouts.app', ['title' => __('Overview').' - '.config('app.name')]);
+    }
+
+    /**
+     * Runs a save and answers with the line's fresh HTML (and its accordion), or the refusal.
+     *
+     * @return array{ok: bool, value?: mixed, message?: string, row?: string, detail?: string|null}
+     */
+    private function attempt(int $workOrderId, callable $save, bool $withDetail = false): array
+    {
+        try {
+            $value = $save();
+        } catch (WorkflowException $exception) {
+            return ['ok' => false, 'message' => $exception->getMessage()];
+        } catch (AuthorizationException) {
+            return ['ok' => false, 'message' => __('You are not allowed to do this.')];
+        }
+
+        $row = $this->freshRows([$workOrderId])[0] ?? null;
+
+        return [
+            'ok' => true,
+            'value' => $value,
+            'row' => $row !== null ? $this->rowHtml($row) : null,
+            'detail' => $row !== null && $withDetail ? $this->detailHtml($row) : null,
+        ];
+    }
+
+    /**
+     * @param  list<int>  $workOrderIds
+     * @return list<OverviewRow>
+     */
+    private function freshRows(array $workOrderIds): array
+    {
+        if ($workOrderIds === []) {
+            return [];
+        }
+
+        $filters = new OverviewFilters(tab: $this->tab === 'backlog' ? 'backlog' : 'all', workOrderIds: $workOrderIds);
+
+        return app(OverviewQuery::class)->run($filters, count($workOrderIds))->items();
+    }
+
+    private function rowHtml(OverviewRow $row): string
+    {
+        return view('livewire.overview-page.partials.row', ['row' => $row, 'installationTypes' => $this->installationTypes])->render();
+    }
+
+    private function detailHtml(OverviewRow $row): string
+    {
+        return view('livewire.overview-page.partials.deliverables', ['row' => $row])->render();
+    }
+
+    private function storedValue(WorkOrder $workOrder, string $field): mixed
+    {
+        return $field === 'promised_date' ? $workOrder->promised_date?->toDateString() : $workOrder->{$field};
+    }
+
+    private function guard(): void
+    {
+        $user = Auth::user();
+        abort_unless($user !== null && $user->hasRole(UserRole::ADMIN, UserRole::COORDINATOR), 403);
     }
 }

@@ -6,6 +6,7 @@ use App\Application\Delivery\Actions\Concerns\AuthorizesActor;
 use App\Domain\Delivery\Exceptions\WorkflowException;
 use App\Domain\Delivery\Models\WorkOrder;
 use App\Domain\Delivery\Support\DeliveryLog;
+use App\Domain\Delivery\Support\FulfillmentTags;
 use App\Domain\Delivery\Support\Roles;
 use App\Infrastructure\Legacy\LegacyProjection;
 use App\Models\User;
@@ -13,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Edits the work order columns of the Overview screen (WO number, name, estimate or invoice, due date, installation) and
- * records the old and new value of each field on every deliverable of the work order. Managers only.
+ * records the old and new value of each field on every deliverable of the work order. A "how it gets there"
+ * installation tag sets the work order's fulfillment method (one per work order). Managers only.
  */
 class UpdateWorkOrderOverviewFields
 {
@@ -21,7 +23,7 @@ class UpdateWorkOrderOverviewFields
 
     public const FIELDS = ['number', 'description', 'estimate_invoice_number', 'promised_date', 'installation_types'];
 
-    public function __construct(private DeliveryLog $log, private LegacyProjection $projection) {}
+    public function __construct(private DeliveryLog $log, private LegacyProjection $projection, private FulfillmentTags $fulfillmentTags) {}
 
     /**
      * @param  array{number?: ?string, description?: ?string, estimate_invoice_number?: ?string, promised_date?: ?string, installation_types?: list<string>|null}  $changes
@@ -41,6 +43,10 @@ class UpdateWorkOrderOverviewFields
                 $new = $this->normalize($field, $value);
                 $old = $field === 'promised_date' ? $workOrder->promised_date?->toDateString() : $workOrder->{$field};
 
+                if ($field === 'installation_types' && $new !== null) {
+                    $new = $this->fulfillmentTags->keepOne($new, $old ?? []);
+                }
+
                 if ($field === 'number' && $new === null) {
                     throw WorkflowException::refused('The WO number cannot be empty.');
                 }
@@ -52,6 +58,10 @@ class UpdateWorkOrderOverviewFields
                     $diff[$field] = ['old' => $old, 'new' => $new];
                     $workOrder->{$field} = $new;
                 }
+            }
+
+            if (isset($diff['installation_types'])) {
+                $this->syncFulfillmentMethod($workOrder, $diff);
             }
 
             if ($diff === []) {
@@ -67,6 +77,23 @@ class UpdateWorkOrderOverviewFields
 
             return $diff;
         });
+    }
+
+    /**
+     * A "how it gets there" tag decides the fulfillment method; removing the last one clears it.
+     *
+     * @param  array<string, array{old: mixed, new: mixed}>  $diff
+     */
+    private function syncFulfillmentMethod(WorkOrder $workOrder, array &$diff): void
+    {
+        $method = $this->fulfillmentTags->methodFor($diff['installation_types']['new']);
+        $hadTag = $this->fulfillmentTags->methodFor($diff['installation_types']['old']) !== null;
+        $current = $workOrder->fulfillment_method;
+
+        if (($method !== null && $method !== $current) || ($method === null && $hadTag && $current !== null)) {
+            $diff['fulfillment_method'] = ['old' => $current?->value, 'new' => $method?->value];
+            $workOrder->fulfillment_method = $method;
+        }
     }
 
     private function normalize(string $field, mixed $value): mixed

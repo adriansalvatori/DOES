@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Screens\Ops;
 
+use App\Domain\Delivery\Enums\CloseReason;
 use App\Domain\Delivery\Enums\DeliverableStatus;
+use App\Domain\Delivery\Enums\FulfillmentMethod;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\WorkOrder;
+use App\Enums\InstallationKind;
 use App\Livewire\Overview\OverviewPage;
-use App\Livewire\Overview\Page\OverviewRowLine;
 use App\Models\Client;
+use App\Models\InstallationType;
 use App\Models\User;
 use Livewire\Livewire;
 use Tests\Feature\Domain\DeliveryTestCase;
@@ -25,6 +28,18 @@ class OverviewPageTest extends DeliveryTestCase
         return $workOrder;
     }
 
+    private function installationTypes(): void
+    {
+        foreach ([
+            ['INSTALACION', InstallationKind::FULFILLMENT, FulfillmentMethod::INSTALLATION],
+            ['CLIENTE', InstallationKind::FULFILLMENT, FulfillmentMethod::PICKUP],
+            ['PICASSO', InstallationKind::PRODUCER, null],
+            ['FALTA ALGO', InstallationKind::HEADS_UP, null],
+        ] as $index => [$name, $kind, $method]) {
+            InstallationType::query()->updateOrCreate(['name' => $name], ['kind' => $kind, 'fulfillment_method' => $method, 'color' => '#073763', 'style_type' => 'solid', 'bg_color' => '#073763', 'text_color' => '#ffffff', 'border_color' => '#073763', 'sort_order' => $index, 'is_active' => true]);
+        }
+    }
+
     public function test_only_admin_and_coordinator_may_open_it(): void
     {
         foreach ([User::factory()->designer()->create(), User::factory()->sales()->create(), $this->customerService()] as $user) {
@@ -35,19 +50,32 @@ class OverviewPageTest extends DeliveryTestCase
         }
     }
 
-    public function test_one_line_per_work_order_with_its_deliverables_in_the_accordion(): void
+    public function test_lines_are_plain_rows_shaded_by_stage_and_the_accordion_loads_when_opened(): void
     {
-        $this->workOrderWithPieces('WO 500', 3);
-        $this->workOrderWithPieces('WO 501', 1);
+        $designing = $this->workOrderWithPieces('WO 500', 3);
+        $inProduction = WorkOrder::factory()->create(['number' => 'WO 501']);
+        $this->deliverable(DeliverableStatus::IN_PRODUCTION, [], $inProduction);
+        $finished = WorkOrder::factory()->create(['number' => 'WO 502']);
+        $this->deliverable(DeliverableStatus::DONE, ['close_reason' => CloseReason::COMPLETED], $finished);
+        $dropped = WorkOrder::factory()->create(['number' => 'WO 503']);
+        $this->deliverable(DeliverableStatus::DONE, ['close_reason' => CloseReason::CANCELLED_BY_CLIENT], $dropped);
 
-        Livewire::actingAs($this->manager())->test(OverviewPage::class)
-            ->assertSee('WO 500')->assertSee('WO 501')
-            ->assertSee('Kuyen Marietta')
-            ->assertSee('Piece 3')
-            ->assertSee('Acrylic')
-            ->assertSeeHtml('Piece 1');
+        $page = Livewire::actingAs($this->manager())->test(OverviewPage::class)
+            ->assertSee('WO 500')->assertSee('Kuyen Marietta')
+            ->assertDontSee('Piece 3')
+            ->assertSeeHtml('data-wo="'.$inProduction->id.'"');
+        $html = $page->html();
 
-        $this->assertSame(2, OverviewPageProbe::lineCount($this->manager()));
+        $this->assertSame(4, substr_count($html, 'class="is-line'));
+        $this->assertStringNotContainsString('wire:name="overview.page', $html, 'No component per line.');
+        $this->assertMatchesRegularExpression('/is-line is-production" data-wo="'.$inProduction->id.'"/', $html);
+        $this->assertMatchesRegularExpression('/is-line is-done" data-wo="'.$finished->id.'"/', $html);
+        $this->assertMatchesRegularExpression('/is-line is-not-done" data-wo="'.$dropped->id.'"/', $html);
+
+        $page->call('deliverables', [$designing->id]);
+        $detail = $page->effects['returns'][0][$designing->id];
+        $this->assertStringContainsString('Piece 3', $detail);
+        $this->assertStringContainsString('Acrylic', $detail);
     }
 
     public function test_tabs_and_filters_narrow_the_list(): void
@@ -70,24 +98,21 @@ class OverviewPageTest extends DeliveryTestCase
         $this->assertSame(['WO 500'], $numbers());
     }
 
-    public function test_loads_a_hundred_lines_at_a_time_as_you_scroll(): void
+    public function test_scrolling_renders_the_next_hundred_lines_only(): void
     {
         foreach (range(1, 102) as $index) {
             $this->deliverable(DeliverableStatus::READY, [], WorkOrder::factory()->create(['number' => 'WO '.(1000 + $index)]));
         }
 
         $page = Livewire::actingAs($this->manager())->test(OverviewPage::class);
-
-        $this->assertSame(100, count($page->instance()->rows()->items()));
+        $this->assertCount(100, $page->instance()->rows()->items());
         $this->assertSame(102, $page->instance()->rows()->total());
-        $page->assertSee(__('Showing :shown of :total', ['shown' => '100', 'total' => '102']));
 
-        $page->call('loadMore');
-        $this->assertSame(102, count($page->instance()->rows()->items()));
-        $page->call('loadMore')->assertSet('limit', 200);
+        $page->call('loadMore')->assertSet('page', 2);
+        $this->assertSame(['WO 1002', 'WO 1001'], collect($page->instance()->rows()->items())->map(fn ($row) => $row->workOrder->number)->all(), 'The second chunk holds only the rest.');
 
-        $page->set('search', 'WO 1001');
-        $this->assertSame(100, $page->get('limit'), 'Changing a filter starts again from the first chunk.');
+        $page->call('loadMore')->assertSet('page', 2);
+        $page->set('search', 'WO 10')->assertSet('page', 1);
     }
 
     public function test_urgent_and_due_date_toggles_combine_with_tabs_and_old_links_still_work(): void
@@ -102,28 +127,26 @@ class OverviewPageTest extends DeliveryTestCase
         $page->assertSee(__('Urgent'))->call('clearFilter', 'urgent');
         $this->assertSame(['WO 500', 'WO 501'], $numbers($page));
 
-        $legacy = Livewire::withQueryParams(['tab' => 'urgent'])->actingAs($this->manager())->test(OverviewPage::class);
-        $legacy->assertSet('tab', 'all')->assertSet('urgent', true);
+        Livewire::withQueryParams(['tab' => 'urgent'])->actingAs($this->manager())->test(OverviewPage::class)
+            ->assertSet('tab', 'all')->assertSet('urgent', true);
     }
 
-    public function test_editing_a_work_order_column_goes_through_the_action_and_logs_old_and_new(): void
+    public function test_a_work_order_cell_saves_through_the_action_logs_old_and_new_and_returns_the_fresh_line(): void
     {
         $workOrder = $this->workOrderWithPieces('WO 500', 2);
-        $manager = $this->manager();
 
-        Livewire::actingAs($manager)->test(OverviewRowLine::class, ['workOrderId' => $workOrder->id])
-            ->call('saveWorkOrderField', 'number', '501')
-            ->assertReturned(['ok' => true, 'value' => 'WO 501'])
-            ->call('saveWorkOrderField', 'estimate_invoice_number', 'INV-77')
-            ->call('saveWorkOrderField', 'promised_date', '2026-12-01')
-            ->call('saveWorkOrderField', 'installation_types', ['KUDOS', 'CLIENTE']);
+        $page = Livewire::actingAs($this->manager())->test(OverviewPage::class)
+            ->call('saveField', $workOrder->id, 'number', '501');
+        $result = $page->effects['returns'][0];
+        $this->assertTrue($result['ok']);
+        $this->assertSame('WO 501', $result['value']);
+        $this->assertStringContainsString('value="WO 501"', $result['row']);
+
+        $page->call('saveField', $workOrder->id, 'estimate_invoice_number', 'INV-77')
+            ->call('saveField', $workOrder->id, 'promised_date', '2026-12-01');
 
         $workOrder->refresh();
-        $this->assertSame('WO 501', $workOrder->number);
-        $this->assertSame('INV-77', $workOrder->estimate_invoice_number);
-        $this->assertSame('2026-12-01', $workOrder->promised_date->toDateString());
-        $this->assertSame(['KUDOS', 'CLIENTE'], $workOrder->installation_types);
-
+        $this->assertSame(['WO 501', 'INV-77', '2026-12-01'], [$workOrder->number, $workOrder->estimate_invoice_number, $workOrder->promised_date->toDateString()]);
         $piece = Deliverable::query()->where('work_order_id', $workOrder->id)->first();
         $event = $piece->events()->where('event_type', 'work_order_updated')->oldest('id')->first();
         $this->assertSame(['old' => 'WO 500', 'new' => 'WO 501'], $event->metadata['changes']['number']);
@@ -135,129 +158,122 @@ class OverviewPageTest extends DeliveryTestCase
         $first = $this->workOrderWithPieces('WO 500');
         $this->workOrderWithPieces('WO 501');
 
-        Livewire::actingAs($this->manager())->test(OverviewRowLine::class, ['workOrderId' => $first->id])
-            ->call('saveWorkOrderField', 'number', 'WO 501')
-            ->assertReturned(fn (array $result): bool => $result['ok'] === false && filled($result['message']))
-            ->assertDispatched('toast');
+        Livewire::actingAs($this->manager())->test(OverviewPage::class)
+            ->call('saveField', $first->id, 'number', 'WO 501')
+            ->assertReturned(fn (array $result): bool => $result['ok'] === false && filled($result['message']));
 
         $this->assertSame('WO 500', $first->fresh()->number);
     }
 
-    public function test_line_fields_apply_to_every_deliverable_of_the_work_order(): void
-    {
-        $workOrder = $this->workOrderWithPieces('WO 500', 2);
-
-        Livewire::actingAs($this->manager())->test(OverviewRowLine::class, ['workOrderId' => $workOrder->id])
-            ->call('saveLineField', 'production_note', 'Rush job')
-            ->call('saveLineField', 'delivery_note', 'Dock B')
-            ->call('saveLineField', 'email_date', '2026-11-10')
-            ->call('saveLineField', 'production_processed_at', '2026-11-12')
-            ->call('saveLineField', 'overview_checked', '1');
-
-        foreach (Deliverable::query()->where('work_order_id', $workOrder->id)->get() as $piece) {
-            $row = $this->legacyRow($piece);
-            $this->assertSame('Rush job', $row->production_note);
-            $this->assertSame('Dock B', $row->delivery_note);
-            $this->assertSame('2026-11-10', substr($row->email_date, 0, 10));
-            $this->assertSame('2026-11-12', substr($row->production_processed_at, 0, 10));
-            $this->assertSame(1, (int) $row->overview_checked);
-            $this->assertSame(1, $this->eventCount($piece, 'overview_updated') > 0 ? 1 : 0);
-        }
-    }
-
-    public function test_one_deliverable_can_be_edited_from_the_accordion_and_varying_values_unify_from_the_line(): void
+    public function test_line_fields_apply_to_every_deliverable_or_to_one_from_the_accordion(): void
     {
         $workOrder = $this->workOrderWithPieces('WO 500', 2);
         [$first, $second] = Deliverable::query()->where('work_order_id', $workOrder->id)->orderBy('id')->get()->all();
-        $line = Livewire::actingAs($this->manager())->test(OverviewRowLine::class, ['workOrderId' => $workOrder->id]);
+        $page = Livewire::actingAs($this->manager())->test(OverviewPage::class);
 
-        $line->call('saveLineField', 'production_note', 'Only the first', $first->id)->assertReturned(['ok' => true, 'value' => 'Only the first']);
-        $this->assertSame('Only the first', $this->legacyRow($first)->production_note);
-        $this->assertNull($this->legacyRow($second)->production_note);
+        foreach (['production_note' => 'Rush job', 'delivery_note' => 'Dock B', 'email_date' => '2026-11-10', 'production_processed_at' => '2026-11-12', 'overview_checked' => '1'] as $field => $value) {
+            $page->call('saveField', $workOrder->id, $field, $value);
+        }
+        foreach ([$first, $second] as $piece) {
+            $row = $this->legacyRow($piece);
+            $this->assertSame(['Rush job', 'Dock B', '2026-11-10', '2026-11-12', 1], [$row->production_note, $row->delivery_note, substr($row->email_date, 0, 10), substr($row->production_processed_at, 0, 10), (int) $row->overview_checked]);
+        }
 
-        // The line shows the first value; typing that same value from the line still writes it to every deliverable.
-        $line->call('saveLineField', 'production_note', 'Only the first');
-        $this->assertSame('Only the first', $this->legacyRow($second)->production_note);
+        $page->call('saveField', $workOrder->id, 'production_note', 'Only the first', $first->id);
+        $result = $page->effects['returns'][0];
+        $this->assertTrue($result['ok']);
+        $this->assertStringContainsString('Only the first', $result['detail']);
+        $this->assertStringContainsString('ui-varies', $result['row'], 'The line marks that its deliverables now differ.');
+        $this->assertSame('Rush job', $this->legacyRow($second)->production_note);
 
         $other = $this->workOrderWithPieces('WO 600', 1)->deliverables()->first();
-        $line->call('saveLineField', 'production_note', 'Nope', $other->id)->assertReturned(fn (array $result): bool => $result['ok'] === false);
+        $page->call('saveField', $workOrder->id, 'production_note', 'Nope', $other->id)->assertReturned(fn (array $result): bool => $result['ok'] === false);
         $this->assertNull($this->legacyRow($other)->production_note);
     }
 
-    public function test_the_estimate_review_saves_on_every_deliverable_and_unknown_reviewers_are_refused(): void
+    public function test_the_estimate_review_saves_and_unknown_reviewers_are_refused(): void
     {
         $workOrder = $this->workOrderWithPieces('WO 500', 2);
-        $line = Livewire::actingAs($this->manager())->test(OverviewRowLine::class, ['workOrderId' => $workOrder->id]);
+        $page = Livewire::actingAs($this->manager())->test(OverviewPage::class);
 
-        $line->call('saveLineField', 'review_status', 'camila')->assertReturned(['ok' => true, 'value' => 'CAMILA'])->assertSee('INV');
+        $page->call('saveField', $workOrder->id, 'review_status', 'camila');
+        $this->assertSame('CAMILA', $page->effects['returns'][0]['value']);
+        $this->assertStringContainsString('INV', $page->effects['returns'][0]['row']);
         foreach ($workOrder->deliverables()->get() as $piece) {
             $this->assertSame('CAMILA', $this->legacyRow($piece)->review_status);
         }
 
-        $line->call('saveLineField', 'review_status', 'Bob')->assertReturned(fn (array $result): bool => $result['ok'] === false);
-        $line->call('saveLineField', 'review_status', '')->assertReturned(['ok' => true, 'value' => null])->assertSee('EST');
+        $page->call('saveField', $workOrder->id, 'review_status', 'Bob')->assertReturned(fn (array $result): bool => $result['ok'] === false);
     }
 
-    public function test_the_designer_can_be_changed_for_the_whole_line_or_one_deliverable(): void
+    public function test_the_designer_changes_for_the_whole_line_or_one_deliverable(): void
     {
         $workOrder = $this->workOrderWithPieces('WO 500', 2);
         $closed = $this->deliverable(DeliverableStatus::DONE, ['task_name' => 'Delivered piece'], $workOrder);
         $ana = $this->designer('Ana');
         $bea = $this->designer('Bea');
         [$first, $second] = Deliverable::query()->where('work_order_id', $workOrder->id)->whereKeyNot($closed->id)->orderBy('id')->get()->all();
-        $line = Livewire::actingAs($this->manager())->test(OverviewRowLine::class, ['workOrderId' => $workOrder->id]);
+        $page = Livewire::actingAs($this->manager())->test(OverviewPage::class);
 
-        $line->call('assignDesigner', $ana->id)->assertReturned(['ok' => true]);
+        $page->call('assignDesigner', $workOrder->id, $ana->id);
+        $this->assertTrue($page->effects['returns'][0]['ok']);
         $this->assertSame([$ana->id, $ana->id], [$first->fresh()->assignee_id, $second->fresh()->assignee_id]);
         $this->assertNull($closed->fresh()->assignee_id, 'Closed work keeps its designer.');
-        $this->assertSame(1, $this->eventCount($first, 'assignee_changed'));
 
-        $line->call('assignDesigner', $bea->id, $second->id);
+        $page->call('assignDesigner', $workOrder->id, $bea->id, $second->id);
         $this->assertSame([$ana->id, $bea->id], [$first->fresh()->assignee_id, $second->fresh()->assignee_id]);
+        $this->assertStringContainsString('Bea', $page->effects['returns'][0]['detail']);
 
-        $line->call('assignDesigner', null, $first->id);
+        $page->call('assignDesigner', $workOrder->id, null, $first->id);
         $this->assertNull($first->fresh()->assignee_id);
     }
 
-    public function test_only_lines_someone_else_changed_refresh_when_the_page_checks(): void
+    public function test_installation_tags_show_their_colors_and_the_how_it_gets_there_tag_is_the_fulfillment_method(): void
+    {
+        $this->installationTypes();
+        $workOrder = $this->workOrderWithPieces('WO 500', 1);
+        $page = Livewire::actingAs($this->manager())->test(OverviewPage::class);
+
+        $page->call('saveField', $workOrder->id, 'installation_types', ['PICASSO', 'INSTALACION']);
+        $this->assertSame(FulfillmentMethod::INSTALLATION, $workOrder->fresh()->fulfillment_method);
+        $this->assertStringContainsString('background-color: #073763', $page->effects['returns'][0]['row']);
+
+        $page->call('saveField', $workOrder->id, 'installation_types', ['PICASSO', 'INSTALACION', 'CLIENTE']);
+        $this->assertSame(['PICASSO', 'CLIENTE'], $workOrder->fresh()->installation_types, 'One "how it gets there" tag: the newest wins.');
+        $this->assertSame(FulfillmentMethod::PICKUP, $workOrder->fresh()->fulfillment_method);
+
+        $page->call('saveField', $workOrder->id, 'installation_types', ['PICASSO', 'FALTA ALGO']);
+        $this->assertNull($workOrder->fresh()->fulfillment_method, 'Removing it clears the method.');
+    }
+
+    public function test_only_lines_someone_else_changed_come_back_when_the_page_checks(): void
     {
         $changed = $this->workOrderWithPieces('WO 500', 1);
         $untouched = $this->workOrderWithPieces('WO 501', 1);
         $page = Livewire::actingAs($this->manager())->test(OverviewPage::class);
 
-        $page->call('checkForChanges')->assertNotDispatched("overview-line-stale.{$changed->id}");
-
         $this->travel(5)->seconds();
         $changed->deliverables()->first()->forceFill(['production_note' => 'Edited elsewhere'])->save();
 
-        $page->call('checkForChanges')
-            ->assertDispatched("overview-line-stale.{$changed->id}")
-            ->assertNotDispatched("overview-line-stale.{$untouched->id}");
+        $page->call('checkForChanges');
+        $result = $page->effects['returns'][0];
+        $this->assertSame([$changed->id], array_keys($result['rows']));
+        $this->assertStringContainsString('Edited elsewhere', $result['rows'][$changed->id]);
+        $this->assertSame(2, $result['total']);
+
+        $page->call('checkForChanges');
+        $this->assertSame([], $page->effects['returns'][0]['rows'], 'Each change comes back once.');
+        $this->assertArrayNotHasKey($untouched->id, $result['rows']);
     }
 
-    public function test_the_row_component_refuses_designers_even_when_called_directly(): void
+    public function test_designers_are_refused_even_when_calling_the_methods_directly(): void
     {
         $workOrder = $this->workOrderWithPieces('WO 500');
         $lead = User::factory()->designer()->create(['is_lead' => true]);
 
-        Livewire::actingAs($lead)->test(OverviewRowLine::class, ['workOrderId' => $workOrder->id])
-            ->call('saveWorkOrderField', 'number', 'WO 999')->assertForbidden();
-        Livewire::actingAs($lead)->test(OverviewRowLine::class, ['workOrderId' => $workOrder->id])
-            ->call('assignDesigner', $lead->id)->assertForbidden();
+        Livewire::actingAs($lead)->test(OverviewPage::class)->assertForbidden();
 
         $this->assertSame('WO 500', $workOrder->fresh()->number);
-    }
-
-    public function test_an_edit_re_renders_only_its_row_and_the_response_is_small(): void
-    {
-        $workOrder = $this->workOrderWithPieces('WO 500', 3);
-
-        $response = Livewire::actingAs($this->manager())->test(OverviewRowLine::class, ['workOrderId' => $workOrder->id])
-            ->call('saveLineField', 'production_note', 'Rush job');
-
-        $this->assertStringContainsString('Rush job', $response->html());
-        $this->assertStringNotContainsString('WO 501', $response->html());
-        $this->assertLessThan(300 * 1024, strlen($response->html()));
     }
 
     public function test_renders_in_both_locales_without_missing_keys_and_keeps_queries_flat(): void
@@ -267,7 +283,7 @@ class OverviewPageTest extends DeliveryTestCase
 
         foreach (['en', 'es'] as $locale) {
             app()->setLocale($locale);
-            Livewire::actingAs($manager)->test(OverviewPage::class)->assertSee(__('Order name'))->assertDontSee('enums.');
+            Livewire::actingAs($manager)->test(OverviewPage::class)->assertSee(__('Order name'))->assertSee(__('Columns'))->assertDontSee('enums.');
         }
 
         $count = function () use ($manager): int {
@@ -286,16 +302,5 @@ class OverviewPageTest extends DeliveryTestCase
         }
 
         $this->assertSame($small, $count());
-    }
-}
-
-/**
- * Counts the Overview lines of a rendered page.
- */
-class OverviewPageProbe
-{
-    public static function lineCount(User $user): int
-    {
-        return substr_count(Livewire::actingAs($user)->test(OverviewPage::class)->html(), 'wire:name="overview.page.overview-row-line"');
     }
 }

@@ -108,19 +108,40 @@ class OverviewQueryTest extends QueryTestCase
         $this->assertSame(['WO 11'], $numbers(new OverviewFilters(review: 'NONE')));
     }
 
-    public function test_versions_change_when_a_deliverable_of_the_work_order_is_saved(): void
+    public function test_loaded_ids_follow_screen_order_and_changes_are_found_by_work_order_or_deliverable(): void
     {
-        $workOrder = WorkOrder::factory()->create(['number' => 'WO 20']);
-        $deliverable = $this->makeDeliverable(DeliverableStatus::IN_DESIGN, $workOrder);
-        $before = app(OverviewQuery::class)->versions([$workOrder->id]);
+        $older = WorkOrder::factory()->create(['number' => 'WO 20']);
+        $piece = $this->makeDeliverable(DeliverableStatus::IN_DESIGN, $older);
+        $newer = WorkOrder::factory()->create(['number' => 'WO 21']);
+        $this->makeDeliverable(DeliverableStatus::IN_DESIGN, $newer);
+        $query = app(OverviewQuery::class);
 
+        $this->assertSame([$newer->id, $older->id], $query->loadedIds(new OverviewFilters, 10));
+        $this->assertSame([$newer->id], $query->loadedIds(new OverviewFilters, 1));
+
+        $moment = now()->toDateTimeString();
         $this->travel(5)->seconds();
-        $deliverable->forceFill(['production_note' => 'Changed'])->save();
+        $piece->forceFill(['production_note' => 'Changed'])->save();
 
-        $after = app(OverviewQuery::class)->versions([$workOrder->id]);
-        $this->assertArrayHasKey($workOrder->id, $after);
-        $this->assertNotSame($before[$workOrder->id], $after[$workOrder->id]);
-        $this->assertSame([], app(OverviewQuery::class)->versions([]));
+        $this->assertSame([$older->id], $query->changedSince([$older->id, $newer->id], $moment));
+        $this->assertSame([], $query->changedSince([], $moment));
+    }
+
+    public function test_stage_follows_the_earliest_open_deliverable_and_how_finished_work_closed(): void
+    {
+        $designing = WorkOrder::factory()->create(['number' => 'WO 30']);
+        $this->makeDeliverable(DeliverableStatus::IN_DESIGN, $designing);
+        $this->makeDeliverable(DeliverableStatus::IN_PRODUCTION, $designing);
+        $producing = WorkOrder::factory()->create(['number' => 'WO 31']);
+        $this->makeDeliverable(DeliverableStatus::FULFILLMENT, $producing);
+        $finished = WorkOrder::factory()->create(['number' => 'WO 32']);
+        $this->makeDeliverable(DeliverableStatus::DONE, $finished, ['close_reason' => 'completed']);
+        $dropped = WorkOrder::factory()->create(['number' => 'WO 33']);
+        $this->makeDeliverable(DeliverableStatus::DONE, $dropped, ['close_reason' => 'cancelled_by_client']);
+
+        $stages = collect(app(OverviewQuery::class)->run()->items())->mapWithKeys(fn ($row) => [$row->workOrder->number => $row->stage])->all();
+
+        $this->assertSame(['WO 33' => 'not_done', 'WO 32' => 'done', 'WO 31' => 'production', 'WO 30' => 'active'], $stages);
     }
 
     public function test_paginates_by_work_order(): void
