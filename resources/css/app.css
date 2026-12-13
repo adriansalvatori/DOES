@@ -86,6 +86,16 @@
     --color-stage-done: #cffafe;
     --color-stage-done-hover: #a5f3fc;
     --color-stage-done-ink: #083344;
+    /* Task pill by who it is for (owner exception, 2026-12-12; legacy planner colors, minus the health hues) */
+    --color-task-client: #f0f9ff;
+    --color-task-client-line: #bae6fd;
+    --color-task-client-ink: #0369a1;
+    --color-task-reviewer: #faf5ff;
+    --color-task-reviewer-line: #e9d5ff;
+    --color-task-reviewer-ink: #7e22ce;
+    --color-task-production: #fdf2f8;
+    --color-task-production-line: #fbcfe8;
+    --color-task-production-ink: #be185d;
 
     /* Flux accent: primary actions are ink, so gold and the health tones stay free */
     --color-accent: #1f1f1d;

@@ -16,17 +16,38 @@ function registerPlanWeek() {
         timer: null,
         scrollTimer: null,
         trayOpen: true,
+        progressOpen: true,
 
         init() {
             this.timer = setInterval(() => this.refresh(), 30000);
+            this.trayOpen = this.remembered('plan-week.tray', window.innerWidth >= 1536);
+            this.progressOpen = this.remembered('plan-week.progress', window.innerWidth >= 1280);
+        },
+
+        remembered(key, fallback) {
             let saved = null;
-            try { saved = window.localStorage.getItem('plan-week.tray'); } catch (error) {}
-            this.trayOpen = saved === null ? window.innerWidth >= 1536 : saved === '1';
+            try { saved = window.localStorage.getItem(key); } catch (error) {}
+
+            return saved === null ? fallback : saved === '1';
+        },
+
+        remember(key, value) {
+            try { window.localStorage.setItem(key, value ? '1' : '0'); } catch (error) {}
         },
 
         toggleTray() {
             this.trayOpen = ! this.trayOpen;
-            try { window.localStorage.setItem('plan-week.tray', this.trayOpen ? '1' : '0'); } catch (error) {}
+            this.remember('plan-week.tray', this.trayOpen);
+        },
+
+        toggleProgress() {
+            this.progressOpen = ! this.progressOpen;
+            this.remember('plan-week.progress', this.progressOpen);
+        },
+
+        /** The work tray (managers only) on the left, the grid, and the progress sidebar on the right. */
+        get gridColumns() {
+            return [this.$refs.tray && this.trayOpen ? '14rem' : null, 'minmax(0, 1fr)', this.progressOpen ? '18rem' : null].filter(Boolean).join(' ');
         },
 
         destroy() {

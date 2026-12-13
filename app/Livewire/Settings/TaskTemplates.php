@@ -3,6 +3,7 @@
 namespace App\Livewire\Settings;
 
 use App\Domain\Delivery\Enums\DeliverableStatus;
+use App\Domain\Delivery\Enums\TaskAudience;
 use App\Domain\Delivery\Models\TaskTemplate;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -27,6 +28,9 @@ class TaskTemplates extends Component
     public string $kind = 'work';
 
     public ?string $advances_to = null;
+
+    /** Who its tasks are for ('' = design work); colors their pill on Plan week. */
+    public string $audience = '';
 
     public bool $required = false;
 
@@ -56,6 +60,7 @@ class TaskTemplates extends Component
         $this->name_es = $template->name_es;
         $this->kind = $template->kind;
         $this->advances_to = $template->advances_to?->value;
+        $this->audience = $template->audience?->value ?? '';
         $this->required = $template->required;
         $this->active = $template->active;
         $this->showModal = true;
@@ -86,6 +91,7 @@ class TaskTemplates extends Component
                 'nullable',
                 Rule::in(array_map(fn (DeliverableStatus $status): string => $status->value, DeliverableStatus::cases())),
             ],
+            'audience' => ['nullable', Rule::in(['', TaskAudience::CLIENT->value, TaskAudience::REVIEWER->value, TaskAudience::PRODUCTION->value])],
             'required' => ['boolean'],
             'active' => ['boolean'],
         ], [
@@ -101,6 +107,7 @@ class TaskTemplates extends Component
             'name_es' => trim($this->name_es),
             'kind' => $this->kind,
             'advances_to' => $isGate ? $this->advances_to : null,
+            'audience' => $this->audience !== '' ? $this->audience : null,
             'required' => $isGate && $this->required,
             'active' => $this->active,
         ];
@@ -157,7 +164,7 @@ class TaskTemplates extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'name_en', 'name_es', 'kind', 'advances_to', 'required']);
+        $this->reset(['editingId', 'name_en', 'name_es', 'kind', 'advances_to', 'audience', 'required']);
         $this->active = true;
         $this->resetValidation();
     }

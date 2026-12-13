@@ -73,6 +73,9 @@
                 <option value="manual">{{ __('Manual order') }}</option>
                 <option value="priority">{{ __('By priority') }}</option>
             </select>
+            <button type="button" class="ui-btn ui-btn-sm" x-on:click="toggleProgress()" x-bind:class="progressOpen ? 'ui-btn-secondary' : 'ui-btn-ghost'" x-bind:aria-pressed="progressOpen">
+                <x-lucide-gauge class="w-4 h-4" aria-hidden="true" /> {{ __('Progress') }}
+            </button>
             <div class="inline-flex items-center gap-0.5 rounded-control bg-sunken p-0.5" role="group" aria-label="{{ __('Layout') }}">
                 <button type="button" wire:click="$set('layout', 'days')" @class(['ui-btn ui-btn-sm ui-btn-icon', 'ui-btn-secondary' => ! $byPeople, 'ui-btn-ghost' => $byPeople]) title="{{ __('Days across') }}" aria-pressed="{{ $byPeople ? 'false' : 'true' }}"><x-lucide-rows-3 class="w-4 h-4" /></button>
                 <button type="button" wire:click="$set('layout', 'people')" @class(['ui-btn ui-btn-sm ui-btn-icon', 'ui-btn-secondary' => $byPeople, 'ui-btn-ghost' => ! $byPeople]) title="{{ __('Designers across') }}" aria-pressed="{{ $byPeople ? 'true' : 'false' }}"><x-lucide-columns-3 class="w-4 h-4" /></button>
@@ -80,9 +83,9 @@
         </x-slot:toolbar>
     </x-ui.page-header>
 
-    <div class="flex-1 min-h-0 grid gap-3" @if($this->canEdit) x-bind:class="trayOpen ? 'grid-cols-[14rem_minmax(0,1fr)]' : 'grid-cols-1'" @endif>
+    <div class="flex-1 min-h-0 grid gap-3" x-bind:style="{ gridTemplateColumns: gridColumns }">
         @if($this->canEdit)
-            <aside x-show="trayOpen" x-cloak class="ui-card min-h-0 overflow-y-auto p-1.5 space-y-1"
+            <aside x-ref="tray" x-show="trayOpen" x-cloak class="ui-card min-h-0 overflow-y-auto p-1.5 space-y-1"
                    x-bind:class="dragging ? 'ring-2 ring-line-strong' : ''"
                    x-on:dragover.prevent x-on:drop="dropOnBacklog($event)"
                    aria-label="{{ __('Work to plan') }}">
@@ -114,12 +117,13 @@
             @elseif(! $byPeople)
                 {{-- Days across: one row per person. --}}
                 <div class="grid gap-1.5 pb-16" style="grid-template-columns: 7.5rem repeat({{ count($columns) - 1 }}, minmax(8.5rem, 1fr)) minmax(7.5rem, 0.85fr); min-width: 57rem;">
-                    <span class="sticky top-0 z-10 bg-canvas"></span>
+                    <span class="sticky top-0 z-10 h-14 bg-canvas"></span>
                     @foreach($columns as $column)
                         @include('livewire.plan-week.partials.column-head', ['column' => $column, 'plan' => $plan, 'totals' => $columnTotals[$column], 'today' => $today])
                     @endforeach
                     @foreach($rows as $row)
-                        @include('livewire.plan-week.partials.row-head', ['row' => $row])
+                        {{-- The name stays in view while a long row scrolls past. --}}
+                        <div><div class="sticky top-14">@include('livewire.plan-week.partials.row-head', ['row' => $row])</div></div>
                         @foreach($columns as $column)
                             @include('livewire.plan-week.partials.cell', ['row' => $row, 'column' => $column, 'today' => $today, 'term' => $term, 'carried' => $plan->carriedTaskIds])
                         @endforeach
@@ -127,10 +131,10 @@
                 </div>
             @else
                 {{-- Designers across: one column per person, days stacked. --}}
-                <div class="grid gap-1.5 pb-16" style="grid-template-columns: 6.5rem repeat({{ count($rows) }}, minmax(15rem, 1fr)); min-width: {{ 6.5 + count($rows) * 15 }}rem;">
-                    <span class="sticky top-0 z-10 bg-canvas"></span>
+                <div class="grid gap-1.5 pb-16" style="grid-template-columns: 7.5rem repeat({{ count($rows) }}, minmax(15rem, 1fr)); min-width: {{ 7.5 + count($rows) * 15 }}rem;">
+                    <span class="sticky left-0 top-0 z-20 h-14 bg-canvas"></span>
                     @foreach($rows as $row)
-                        <div class="sticky top-0 z-10 bg-canvas pb-1">@include('livewire.plan-week.partials.row-head', ['row' => $row])</div>
+                        <div class="sticky top-0 z-10 h-14 bg-canvas pb-1">@include('livewire.plan-week.partials.row-head', ['row' => $row])</div>
                     @endforeach
                     @foreach($columns as $column)
                         <div class="sticky left-0 z-[5] bg-canvas">@include('livewire.plan-week.partials.column-head', ['column' => $column, 'plan' => $plan, 'totals' => $columnTotals[$column], 'today' => $today, 'stacked' => true])</div>
@@ -141,6 +145,14 @@
                 </div>
             @endif
         </section>
+
+        <aside x-show="progressOpen" x-cloak class="ui-card min-h-0 overflow-y-auto custom-vertical-scrollbar" aria-label="{{ __('Progress') }}">
+            @include('livewire.plan-week.partials.progress', [
+                'progress' => $this->progress,
+                'scope' => $designerFilter !== '' ? collect($this->people)->firstWhere('id', (int) $designerFilter)?->name : null,
+                'alertCount' => count($this->alerts),
+            ])
+        </aside>
     </div>
 
     <datalist id="plan-week-templates">

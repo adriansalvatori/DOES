@@ -285,6 +285,33 @@ class PlanWeekPageTest extends TestCase
             ->assertSeeHtml("open-deliverable', { deliverableId: {$backlog->id} }");
     }
 
+    public function test_day_heads_count_completed_tasks_and_the_progress_panel_groups_them_by_type_in_both_locales(): void
+    {
+        DB::table('task_templates')->delete();
+        TaskTemplate::create(['name_en' => 'Send proof to client', 'name_es' => 'Enviar prueba al cliente', 'audience' => 'client']);
+        $ana = User::factory()->designer()->create();
+        $piece = $this->ready(['assignee_id' => $ana->id], status: DeliverableStatus::IN_DESIGN);
+        $this->task($piece, '2026-11-25', ['title' => 'Enviar prueba al cliente: logo']);
+        $this->task($piece, '2026-11-25', ['title' => 'Draw logo', 'status' => 'done', 'completed_at' => '2026-11-25 08:00:00']);
+        $this->task($piece, '2026-11-24', ['title' => 'Late sketch']);
+        $admin = User::factory()->admin()->create();
+
+        foreach (['en', 'es'] as $locale) {
+            app()->setLocale($locale);
+
+            Livewire::actingAs($admin)->test(PlanWeekPage::class)
+                ->assertSee(__(':done of :total completed', ['done' => 1, 'total' => 2]))
+                ->assertSee(__(':done of :total completed', ['done' => 0, 'total' => 1]))
+                ->assertSee(__("Today's progress"))
+                ->assertSee(__(':done of :total done', ['done' => 1, 'total' => 2]))
+                ->assertSee(__('By type'))
+                ->assertSee($locale === 'es' ? 'Enviar prueba al cliente' : 'Send proof to client')
+                ->assertSee(__('Other tasks'))
+                ->assertSeeHtml('bg-task-client')
+                ->assertSeeHtml(e(__('Planned for :date and not done yet', ['date' => Carbon::parse('2026-11-24')->translatedFormat('l j')])));
+        }
+    }
+
     public function test_both_locales_render_and_layout_and_sort_are_remembered(): void
     {
         $ana = User::factory()->designer()->create();

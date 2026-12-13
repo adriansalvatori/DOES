@@ -20,8 +20,8 @@
                 @foreach($templates as $template)
                     <div wire:key="template-{{ $template->id }}" class="px-4 py-3 flex items-center justify-between gap-4 hover:bg-sunken transition-colors">
                         <div class="min-w-0 flex-1 {{ $template->active ? '' : 'opacity-60' }}">
-                            <p class="text-row font-medium text-ink truncate">{{ $template->name_en }}</p>
-                            <p class="text-meta text-ink-3 truncate">{{ $template->name_es }}</p>
+                            <p class="truncate"><x-ui.task-pill :audience="$template->audience" class="text-meta!">{{ $template->name_en }}</x-ui.task-pill></p>
+                            <p class="mt-0.5 text-meta text-ink-3 truncate">{{ $template->name_es }} · {{ ($template->audience ?? \App\Domain\Delivery\Enums\TaskAudience::DESIGN)->label() }}</p>
                         </div>
 
                         <div class="flex items-center gap-2 shrink-0">
@@ -111,6 +111,18 @@
                             <span class="text-ink-2">{{ __('Required before the deliverable can advance') }}</span>
                         </label>
                     @endif
+
+                    <div class="space-y-1">
+                        <label class="block text-meta text-ink-2">{{ __('Who it is for') }}</label>
+                        <select wire:model.live="audience" class="ui-select">
+                            <option value="">{{ \App\Domain\Delivery\Enums\TaskAudience::DESIGN->label() }}</option>
+                            @foreach([\App\Domain\Delivery\Enums\TaskAudience::CLIENT, \App\Domain\Delivery\Enums\TaskAudience::REVIEWER, \App\Domain\Delivery\Enums\TaskAudience::PRODUCTION] as $option)
+                                <option value="{{ $option->value }}">{{ $option->label() }}</option>
+                            @endforeach
+                        </select>
+                        <p class="flex items-center gap-1.5 text-meta text-ink-3">{{ __('Colors its tasks on Plan week:') }} <x-ui.task-pill :audience="$audience">{{ $name_en !== '' ? $name_en : __('Task') }}</x-ui.task-pill></p>
+                        @error('audience') <p class="text-danger text-meta mt-0.5">{{ $message }}</p> @enderror
+                    </div>
 
                     <label class="flex items-center gap-2 cursor-pointer">
                         <input wire:model="active" type="checkbox" class="rounded border-line-strong text-ink focus:ring-gold" />

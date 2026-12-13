@@ -5,11 +5,13 @@ namespace Tests\Feature\Screens\Settings;
 use App\Application\Delivery\Actions\AddTask;
 use App\Application\Delivery\Queries\TaskTemplateOptions;
 use App\Domain\Delivery\Enums\DeliverableStatus;
+use App\Domain\Delivery\Enums\TaskAudience;
 use App\Domain\Delivery\Enums\TaskKind;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\TaskTemplate;
 use App\Livewire\Settings\TaskTemplates;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -116,6 +118,48 @@ class TaskTemplatesTest extends TestCase
         $this->assertSame('work', $template->kind);
         $this->assertNull($template->advances_to);
         $this->assertFalse($template->required);
+    }
+
+    public function test_who_a_template_is_for_is_saved_cleared_and_validated(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $template = TaskTemplate::create(['name_en' => 'Ask Camila', 'name_es' => 'Preguntar a Camila']);
+
+        $component = Livewire::test(TaskTemplates::class)
+            ->call('openEditModal', $template->id)
+            ->assertSet('audience', '')
+            ->set('audience', 'design')
+            ->call('save')
+            ->assertHasErrors(['audience' => 'in'])
+            ->set('audience', TaskAudience::REVIEWER->value)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(TaskAudience::REVIEWER, $template->fresh()->audience);
+
+        $component->call('openEditModal', $template->id)
+            ->assertSet('audience', 'reviewer')
+            ->set('audience', '')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertNull($template->fresh()->audience);
+    }
+
+    public function test_the_audience_migration_seeds_the_known_templates_by_english_name(): void
+    {
+        DB::table('task_templates')->delete();
+        Schema::table('task_templates', fn (Blueprint $table) => $table->dropColumn('audience'));
+        foreach (['Send proof to client', 'Follow up with reviewer', 'Prepare production files', 'Design proposal'] as $i => $name) {
+            DB::table('task_templates')->insert(['name_en' => $name, 'name_es' => $name, 'sort' => $i, 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        (require database_path('migrations/2026_12_12_192835_add_audience_to_task_templates_table.php'))->up();
+
+        $this->assertSame(
+            ['Design proposal' => null, 'Follow up with reviewer' => 'reviewer', 'Prepare production files' => 'production', 'Send proof to client' => 'client'],
+            DB::table('task_templates')->orderBy('name_en')->pluck('audience', 'name_en')->all(),
+        );
     }
 
     public function test_names_are_required_and_limited(): void

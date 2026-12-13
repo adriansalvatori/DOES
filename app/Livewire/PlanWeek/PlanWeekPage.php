@@ -9,6 +9,7 @@ use App\Application\Delivery\Actions\ReopenTask;
 use App\Application\Delivery\Actions\ScheduleTasks;
 use App\Application\Delivery\Actions\UnplanDeliverable;
 use App\Application\Delivery\Data\PlanWeek;
+use App\Application\Delivery\Queries\PlanWeekProgress;
 use App\Application\Delivery\Queries\PlanWeekQuery;
 use App\Application\Delivery\Queries\TaskTemplateOptions;
 use App\Domain\Delivery\Enums\DeliverableStatus;
@@ -206,6 +207,17 @@ class PlanWeekPage extends Component
         }
 
         return collect($alerts)->sortBy('promised')->values()->all();
+    }
+
+    /**
+     * The progress sidebar for the people shown: today, the week against the plan, carry-over, tasks by type.
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function progress(): array
+    {
+        return app(PlanWeekProgress::class)->for($this->plan, $this->rows);
     }
 
     /**
@@ -613,7 +625,7 @@ class PlanWeekPage extends Component
 
     private function forgetData(): void
     {
-        unset($this->plan, $this->rows, $this->backlog, $this->blockedBacklog, $this->people, $this->alerts);
+        unset($this->plan, $this->rows, $this->backlog, $this->blockedBacklog, $this->people, $this->alerts, $this->progress);
     }
 
     private function workday(CarbonImmutable $day): CarbonImmutable

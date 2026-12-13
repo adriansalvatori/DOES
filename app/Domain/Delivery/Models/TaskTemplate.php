@@ -3,6 +3,7 @@
 namespace App\Domain\Delivery\Models;
 
 use App\Domain\Delivery\Enums\DeliverableStatus;
+use App\Domain\Delivery\Enums\TaskAudience;
 use App\Domain\Delivery\Enums\TaskKind;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -17,6 +18,7 @@ class TaskTemplate extends Model
         'name_es',
         'kind',
         'advances_to',
+        'audience',
         'required',
         'active',
         'sort',
@@ -29,6 +31,7 @@ class TaskTemplate extends Model
     {
         return [
             'advances_to' => DeliverableStatus::class,
+            'audience' => TaskAudience::class,
             'required' => 'boolean',
             'active' => 'boolean',
             'sort' => 'integer',
