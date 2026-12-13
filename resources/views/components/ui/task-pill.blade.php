@@ -1,7 +1,8 @@
 {{--
     The task itself, as a pill colored by who it is for: client (sky), reviewer (purple), production (pink); plain
     design work stays neutral. Owner exception to "color = health only" (2026-12-12): a squarer shape than status tags
-    and none of the health hues, so it never reads as late, waiting or done. Done tasks are dimmed, never struck.
+    and none of the health hues, so it never reads as late, waiting or done. `done` strikes the title through (the
+    Week planner's ticked tasks; the card around it does the dimming).
     Usage: <x-ui.task-pill :audience="$audience" :done="$done">{{ $task->title }}</x-ui.task-pill>
 --}}
 @props([
@@ -24,7 +25,7 @@
         default => 'bg-ink-3',
     };
 @endphp
-<span {{ $attributes->class(['inline-flex min-w-0 max-w-full items-center gap-1 rounded border px-1.5 py-px text-[11px] font-semibold leading-4', $style, 'opacity-60' => $done]) }} title="{{ $audience->label() }}">
+<span {{ $attributes->class(['inline-flex min-w-0 max-w-full items-center gap-1 rounded border px-1.5 py-px text-[11px] font-semibold leading-4', $style]) }} title="{{ $audience->label() }}">
     <span class="h-1.5 w-1.5 shrink-0 rounded-full {{ $dot }}" aria-hidden="true"></span>
-    <span class="truncate">{{ $slot }}</span>
+    <span @class(['truncate', 'line-through' => $done])>{{ $slot }}</span>
 </span>

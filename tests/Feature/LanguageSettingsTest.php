@@ -82,7 +82,7 @@ class LanguageSettingsTest extends TestCase
 
         $responsePlanner = $this->get('/plan-week');
         $responsePlanner->assertStatus(200);
-        $responsePlanner->assertSee('Plan week');
+        $responsePlanner->assertSee('Week planner');
 
         $responseReasons = $this->get('/settings/reasons');
         $responseReasons->assertStatus(200);

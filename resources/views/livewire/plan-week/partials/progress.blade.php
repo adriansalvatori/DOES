@@ -190,7 +190,7 @@
                             <div role="button" tabindex="0" @class(['min-w-0 flex-1 cursor-pointer', 'opacity-60' => $done])
                                  x-on:click="$dispatch('open-deliverable', { deliverableId: {{ $deliverable->id }} })"
                                  x-on:keydown.enter.prevent="$dispatch('open-deliverable', { deliverableId: {{ $deliverable->id }} })">
-                                <p @class(['truncate text-meta font-medium', 'text-ink' => ! $done, 'ui-done' => $done]) title="{{ $task->title }}">{{ $client ?: $task->title }}</p>
+                                <p @class(['truncate text-meta font-medium', 'text-ink' => ! $done, 'ui-done line-through' => $done]) title="{{ $task->title }}">{{ $client ?: $task->title }}</p>
                                 <p class="truncate text-[11px] text-ink-3" title="{{ $deliverable->task_name }}">{{ $deliverable->task_name }}</p>
                             </div>
                             <span @class(['shrink-0 pt-0.5 text-[11px] tabular-nums', 'font-semibold text-danger' => $late, 'text-ink-3' => ! $late])>{{ $shortDate($task->scheduled_date) }}</span>

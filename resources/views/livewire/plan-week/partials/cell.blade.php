@@ -34,31 +34,12 @@
         @endif
     </div>
 
-    @php
-        $openTasks = $cell['tasks']->reject(fn ($task): bool => $task->isDone());
-        $doneTasks = $cell['tasks']->filter(fn ($task): bool => $task->isDone());
-    @endphp
-    @foreach($openTasks as $task)
+    {{-- Ticked tasks keep their place in the day, struck through, like a to-do list. --}}
+    @foreach($cell['tasks'] as $task)
         <div x-show="overCell === '{{ $key }}' && dropBefore === {{ $task->id }}" x-cloak class="h-0.5 shrink-0 rounded-full bg-ink"></div>
         @include('livewire.plan-week.partials.card', ['task' => $task, 'editable' => $editable, 'term' => $term, 'carried' => $carried, 'today' => $today])
     @endforeach
     <div x-show="overCell === '{{ $key }}' && dropBefore === null && dragging && dragging.kind === 'tasks'" x-cloak class="h-0.5 shrink-0 rounded-full bg-ink"></div>
-
-    @if($doneTasks->isNotEmpty())
-        {{-- Finished work stays on its day, folded so the open work reads first. --}}
-        <div x-data="{ showDone: false }" class="space-y-1">
-            <button type="button" data-no-box class="flex w-full items-center gap-1 rounded px-1 py-0.5 text-[11px] text-ink-3 hover:bg-sunken hover:text-ink" x-on:click="showDone = ! showDone" x-bind:aria-expanded="showDone">
-                <x-lucide-check class="h-3 w-3 text-ok" aria-hidden="true" />
-                {{ trans_choice('{1} 1 done|[2,*] :count done', $doneTasks->count(), ['count' => $doneTasks->count()]) }}
-                <x-lucide-chevron-down class="ml-auto h-3 w-3 transition-transform" x-bind:class="showDone && 'rotate-180'" aria-hidden="true" />
-            </button>
-            <div x-show="showDone" x-cloak class="space-y-1">
-                @foreach($doneTasks as $task)
-                    @include('livewire.plan-week.partials.card', ['task' => $task, 'editable' => $editable, 'term' => $term, 'carried' => $carried, 'today' => $today])
-                @endforeach
-            </div>
-        </div>
-    @endif
 
     @foreach($cell['deliverables'] as $deliverable)
         @include('livewire.plan-week.partials.deliverable-card', ['deliverable' => $deliverable, 'draggable' => $this->canEdit, 'inBacklog' => false, 'term' => $term, 'cellKey' => $key, 'person' => $person, 'column' => $column])

@@ -22,9 +22,9 @@
     @endif
 
     <div class="grid gap-3 lg:grid-cols-12">
-        <x-today.panel class="lg:col-span-7" :title="__('Today')" :count="$day['today']->count() + $day['carried']->count() + $day['plannedPieces']->count()" icon="list-checks" :href="$planWeek" :link-label="__('Plan week')">
+        <x-today.panel class="lg:col-span-7" :title="__('Today')" :count="$day['today']->count() + $day['carried']->count() + $day['plannedPieces']->count()" icon="list-checks" :href="$planWeek" :link-label="__('Week planner')">
             @if($day['today']->isEmpty() && $day['carried']->isEmpty() && $day['plannedPieces']->isEmpty())
-                <x-ui.empty icon="calendar-days" :title="__('Nothing planned for today')" :description="__('Pick something from “Not on your plan”, or ask for work in Plan week.')" />
+                <x-ui.empty icon="calendar-days" :title="__('Nothing planned for today')" :description="__('Pick something from “Not on your plan”, or ask for work in the Week planner.')" />
             @else
                 <ul class="divide-y divide-line">
                     @foreach($day['carried'] as $task)
@@ -62,7 +62,7 @@
                 @endif
             </x-today.panel>
 
-            <x-today.panel :title="__('Rest of the week')" icon="calendar-range" :href="$planWeek" :link-label="__('Plan week')">
+            <x-today.panel :title="__('Rest of the week')" icon="calendar-range" :href="$planWeek" :link-label="__('Week planner')">
                 @if($day['upcoming']->isEmpty())
                     <p class="px-3 py-3 text-meta text-ink-3">{{ __('Nothing planned for the next days.') }}</p>
                 @else

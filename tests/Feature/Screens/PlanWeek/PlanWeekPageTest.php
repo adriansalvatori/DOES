@@ -74,8 +74,8 @@ class PlanWeekPageTest extends TestCase
     {
         $labels = fn (User $user): array => collect(app(NavigationService::class)->primaryGroups($user))->flatten(1)->pluck('label')->all();
 
-        $this->assertContains(__('Plan week'), $labels(User::factory()->designer()->create()));
-        $this->assertNotContains(__('Plan week'), $labels(User::factory()->sales()->create()));
+        $this->assertContains(__('Week planner'), $labels(User::factory()->designer()->create()));
+        $this->assertNotContains(__('Week planner'), $labels(User::factory()->sales()->create()));
         $this->actingAs(User::factory()->sales()->create())->get(route('plan-week'))->assertForbidden();
         $this->actingAs(User::factory()->customerService()->create())->get(route('plan-week'))->assertForbidden();
     }
@@ -165,14 +165,19 @@ class PlanWeekPageTest extends TestCase
     public function test_ticking_a_task_finishes_it_keeps_it_on_the_day_and_undo_reopens_it(): void
     {
         $ana = User::factory()->designer()->create();
-        $task = $this->task($this->ready(['assignee_id' => $ana->id], status: DeliverableStatus::IN_DESIGN), '2026-11-25', ['title' => 'Send the proof']);
+        $piece = $this->ready(['assignee_id' => $ana->id], status: DeliverableStatus::IN_DESIGN);
+        $task = $this->task($piece, '2026-11-25', ['title' => 'Send the proof', 'sort_order' => 0]);
+        $this->task($piece, '2026-11-25', ['title' => 'Call the printer', 'sort_order' => 1]);
 
         $page = Livewire::actingAs(User::factory()->admin()->create())->test(PlanWeekPage::class)->call('toggleTask', $task->id);
 
         $this->assertTrue($task->fresh()->isDone());
-        $page->assertSee('Send the proof')->assertSeeHtml('task-'.$task->id.'-d');
+        $page->assertSeeInOrder(['Send the proof', 'Call the printer'], 'A ticked task keeps its place in the day.')
+            ->assertSeeHtml('<span class="truncate line-through">Send the proof</span>')
+            ->assertDontSee(trans_choice('{1} 1 done|[2,*] :count done', 1), 'Ticked tasks are not folded away.');
         $page->call('undo');
         $this->assertFalse($task->fresh()->isDone());
+        $page->assertDontSeeHtml('<span class="truncate line-through">Send the proof</span>');
     }
 
     public function test_bulk_moves_keep_each_task_with_its_person_and_bulk_done_finishes_them(): void

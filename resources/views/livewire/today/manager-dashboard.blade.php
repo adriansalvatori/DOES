@@ -22,7 +22,7 @@
 
     <div class="grid gap-3 lg:grid-cols-12">
         <div class="flex min-w-0 flex-col gap-3 lg:col-span-7">
-        <x-today.panel :title="__('Team today')" icon="users" :href="route('plan-week')" :link-label="__('Plan week')">
+        <x-today.panel :title="__('Team today')" icon="users" :href="route('plan-week')" :link-label="__('Week planner')">
             <table class="w-full text-body">
                 <thead>
                     <tr class="text-left text-meta text-ink-3">
@@ -102,7 +102,7 @@
     </div>
 
     <div class="grid gap-3 lg:grid-cols-3">
-        <x-today.panel :title="__('To plan')" :count="$board['toPlan']['total']" icon="inbox" :href="route('plan-week')" :link-label="__('Plan week')">
+        <x-today.panel :title="__('To plan')" :count="$board['toPlan']['total']" icon="inbox" :href="route('plan-week')" :link-label="__('Week planner')">
             @if($board['toPlan']['items']->isEmpty())
                 <p class="px-3 py-3 text-meta text-ink-3">{{ __('Nothing ready to plan.') }}</p>
             @else

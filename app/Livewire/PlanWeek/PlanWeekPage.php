@@ -560,7 +560,7 @@ class PlanWeekPage extends Component
         return view('livewire.plan-week.plan-week-page', [
             'weekStartDate' => $this->mondayOf($this->weekStart),
             'isCurrentWeek' => $this->mondayOf($this->weekStart)->equalTo($this->mondayOf(null)),
-        ])->title(__('Plan week'));
+        ])->title(__('Week planner'));
     }
 
     /**

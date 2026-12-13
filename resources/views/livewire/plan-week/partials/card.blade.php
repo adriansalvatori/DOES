@@ -2,7 +2,8 @@
     A task, read like a to-do line: tick to finish, click to open its deliverable, ⌘/Shift-click to select, drag to move.
     Line 1 is the context (WO, client, location, piece; the last two only when the card is wide enough). Line 2 is the
     assignment as a pill colored by who it is for, then health tags (promise, urgent, blocked) and points.
-    A red left edge means its day passed and it is not done. Done tasks stay on their day, dimmed (never struck).
+    A red left edge means its day passed and it is not done. Ticked tasks keep their place, dimmed and struck through
+    (Adrian, 2026-12-12: the Week planner reads as a to-do list; elsewhere done work is only dimmed).
 --}}
 @php
     $deliverable = $task->deliverable;
@@ -18,7 +19,7 @@
     $dim = $term !== '' && ! str_contains($haystack, $term);
     $audience = app(\App\Domain\Delivery\Support\TaskTypes::class)->audienceOf($task);
 @endphp
-<div wire:key="task-{{ $task->id }}-{{ $done ? 'd' : 'o' }}" data-task-id="{{ $task->id }}"
+<div wire:key="task-{{ $task->id }}" data-task-id="{{ $task->id }}"
      @if($editable) data-editable draggable="true" x-on:dragstart="startTasks($event, {{ $task->id }})" @endif
      x-on:click="cardClick($event, {{ $task->id }}, {{ $deliverable->id }})"
      x-on:keydown.enter="cardClick($event, {{ $task->id }}, {{ $deliverable->id }})"
@@ -41,12 +42,12 @@
         @elseif($done)
             <x-lucide-check class="mt-px h-3.5 w-3.5 shrink-0 text-ok" aria-label="{{ __('Done') }}" />
         @endif
-        <div @class(['min-w-0 flex-1', 'opacity-60' => $done])>
+        <div @class(['min-w-0 flex-1', 'opacity-55' => $done])>
             <div class="flex min-w-0 items-center gap-1 text-[11px] leading-4">
                 @if($workOrder?->number || $deliverable->wo_number)
                     <x-wo-badge :number="$workOrder?->number ?: $deliverable->wo_number" class="px-1! py-0! text-[10px]!" />
                 @endif
-                <span class="min-w-0 shrink truncate font-semibold text-ink" title="{{ $client }}">{{ $client ?: '—' }}</span>
+                <span @class(['min-w-0 shrink truncate font-semibold text-ink', 'line-through decoration-ink-2' => $done]) title="{{ $client }}">{{ $client ?: '—' }}</span>
                 @if(filled($location))
                     <x-orders.location :location="$location" class="hidden min-w-0 max-w-[35%] shrink-[2] truncate text-[11px]! @2xs:inline-flex" />
                 @endif
@@ -56,7 +57,7 @@
                 @endif
             </div>
             <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1">
-                <x-ui.task-pill :audience="$audience" class="max-w-full">{{ $task->title }}</x-ui.task-pill>
+                <x-ui.task-pill :audience="$audience" :done="$done" class="max-w-full">{{ $task->title }}</x-ui.task-pill>
                 @if(! $done)
                     <x-board.priority :priority="$deliverable->priority" class="[&_svg]:h-3.5 [&_svg]:w-3.5" />
                     @if($deliverable->hasFlag(\App\Domain\Delivery\Enums\DeliverableFlag::URGENT))

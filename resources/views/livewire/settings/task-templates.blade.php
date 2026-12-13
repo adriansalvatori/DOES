@@ -120,7 +120,7 @@
                                 <option value="{{ $option->value }}">{{ $option->label() }}</option>
                             @endforeach
                         </select>
-                        <p class="flex items-center gap-1.5 text-meta text-ink-3">{{ __('Colors its tasks on Plan week:') }} <x-ui.task-pill :audience="$audience">{{ $name_en !== '' ? $name_en : __('Task') }}</x-ui.task-pill></p>
+                        <p class="flex items-center gap-1.5 text-meta text-ink-3">{{ __('Colors its tasks in the Week planner:') }} <x-ui.task-pill :audience="$audience">{{ $name_en !== '' ? $name_en : __('Task') }}</x-ui.task-pill></p>
                         @error('audience') <p class="text-danger text-meta mt-0.5">{{ $message }}</p> @enderror
                     </div>
 

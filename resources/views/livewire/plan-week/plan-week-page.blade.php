@@ -16,7 +16,7 @@
      x-on:dragend.window="end()"
      x-on:keydown.window="keydown($event)"
      x-on:plan-week-undoable.window="showUndo($event.detail.message)">
-    <x-ui.page-header :title="__('Plan week')" :subtitle="$weekStartDate->translatedFormat('j M').' – '.$weekStartDate->addDays(4)->translatedFormat('j M')">
+    <x-ui.page-header :title="__('Week planner')" :subtitle="$weekStartDate->translatedFormat('j M').' – '.$weekStartDate->addDays(4)->translatedFormat('j M')">
         <x-slot:actions>
             @if(count($this->alerts) > 0)
                 <div class="relative" x-data="{ open: false }">
