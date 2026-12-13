@@ -14,12 +14,12 @@
             x-transition:leave="transition ease-in duration-200"
             x-transition:leave-start="opacity-100"
             x-transition:leave-end="opacity-0"
-            class="px-3.5 py-2.5 bg-ok-soft text-ok border border-line rounded-card text-body flex items-center justify-between gap-2 shrink-0">
+            class="px-3.5 py-2.5 bg-ok-soft text-ok-ink border border-line rounded-card text-body flex items-center justify-between gap-2 shrink-0">
             <div class="flex items-center gap-2">
                 <x-lucide-check class="w-4 h-4 shrink-0" />
                 <span>{{ session('status_message') }}</span>
             </div>
-            <button @click="show = false" class="text-ok hover:opacity-70">
+            <button @click="show = false" class="text-ok-ink hover:opacity-70">
                 <x-lucide-x class="w-3.5 h-3.5" />
             </button>
         </div>

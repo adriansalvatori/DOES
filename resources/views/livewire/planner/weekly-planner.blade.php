@@ -1485,10 +1485,10 @@
                                                     @php
                                                         $dayPendingCount = $daySubtasks->filter(fn($st) => ! $st->isDone())->count();
                                                     @endphp
-                                                    <span class="text-meta font-mono font-medium {{ $dayPendingCount === 0 ? 'text-ok' : 'text-stone-400' }}">
+                                                    <span class="text-meta font-mono font-medium {{ $dayPendingCount === 0 ? 'text-ok-ink' : 'text-stone-400' }}">
                                                         @if($dayPendingCount === 0)
                                                             <span class="flex items-center gap-0.5">
-                                                                <x-lucide-check class="w-3 h-3 text-ok inline" />
+                                                                <x-lucide-check class="w-3 h-3 text-ok-ink inline" />
                                                                 <span>{{ __('all done') }}</span>
                                                             </span>
                                                         @else
@@ -1776,7 +1776,7 @@
                                             <button 
                                                 type="button"
                                                 @click.stop="$wire.toggleSubtaskComplete({{ $stask->id }})" 
-                                                class="w-3.5 h-3.5 mt-0.5 rounded border transition flex items-center justify-center shrink-0 cursor-pointer {{ $stDone ? 'bg-ok border-ok text-white' : 'border-stone-300 hover:border-ink bg-white text-transparent hover:text-ok/40' }}"
+                                                class="w-3.5 h-3.5 mt-0.5 rounded border transition flex items-center justify-center shrink-0 cursor-pointer {{ $stDone ? 'bg-ok border-ok text-white' : 'border-stone-300 hover:border-ink bg-white text-transparent hover:text-ok-ink/40' }}"
                                                 title="{{ $stDone ? __('Mark as pending') : __('Mark as completed') }}">
                                                 <x-lucide-check class="w-2.5 h-2.5 stroke-[3]" />
                                             </button>
@@ -1907,7 +1907,7 @@
                                     <label class="flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition {{ $subtaskApprovalImpact === 'keep' ? 'bg-surface border-ink font-medium text-zinc-900' : 'bg-warn-soft border-line text-zinc-700 hover:bg-white' }}">
                                         <input type="radio" wire:model.live="subtaskApprovalImpact" value="keep" class="mt-0.5 accent-ink">
                                         <div>
-                                            <span class="block font-semibold text-ok">{{ __('Keep the approval (technical or internal tweak only)') }}</span>
+                                            <span class="block font-semibold text-ok-ink">{{ __('Keep the approval (technical or internal tweak only)') }}</span>
                                             <span class="block text-meta text-zinc-500">{{ __('The approved artwork doesn\'t change visually, so no extra client approval is needed.') }}</span>
                                         </div>
                                     </label>

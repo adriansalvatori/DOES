@@ -6,7 +6,7 @@
     </x-ui.page-header>
 
     @if(session()->has('message'))
-        <div class="bg-ok-soft text-ok border border-line px-3.5 py-2.5 rounded-card text-body flex items-center gap-2 shrink-0">
+        <div class="bg-ok-soft text-ok-ink border border-line px-3.5 py-2.5 rounded-card text-body flex items-center gap-2 shrink-0">
             <x-lucide-check class="w-4 h-4 shrink-0" />
             <span>{{ session('message') }}</span>
         </div>

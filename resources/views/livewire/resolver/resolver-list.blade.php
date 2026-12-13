@@ -18,7 +18,7 @@
 
     @if(session()->has('message'))
         <div class="flex shrink-0 items-center gap-2 rounded-card border border-line bg-surface px-3 py-2 text-body text-ink">
-            <x-lucide-check-circle class="h-4 w-4 shrink-0 text-ok" />{{ session('message') }}
+            <x-lucide-check-circle class="h-4 w-4 shrink-0 text-ok-ink" />{{ session('message') }}
         </div>
     @endif
 

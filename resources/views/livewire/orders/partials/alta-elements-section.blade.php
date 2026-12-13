@@ -43,11 +43,11 @@
                 </div>
 
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="text-meta tabular-nums {{ $altaPercent === 100 ? 'text-ok' : 'text-ink-3' }}">
+                    <span class="text-meta tabular-nums {{ $altaPercent === 100 ? 'text-ok-ink' : 'text-ink-3' }}">
                         {{ $altaPercent }}%
                     </span>
                     @if($altaPercent === 100)
-                        <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-ok-soft text-ok shrink-0">
+                        <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-ok-soft text-ok-ink shrink-0">
                             <x-lucide-check class="w-2.5 h-2.5 stroke-[3]" />
                         </span>
                     @endif
@@ -82,8 +82,8 @@
                         $missingAlta = max(0, $totalElements - $altaReady);
                     @endphp
                     @if($altaPercent === 100)
-                        <span class="text-ok font-semibold text-meta flex items-center gap-1">
-                            <x-lucide-sparkles class="w-3.5 h-3.5 text-ok" />
+                        <span class="text-ok-ink font-semibold text-meta flex items-center gap-1">
+                            <x-lucide-sparkles class="w-3.5 h-3.5 text-ok-ink" />
                             <span>{{ __('All items ready for production!') }}</span>
                         </span>
                     @elseif($missingAlta === 1)
@@ -370,7 +370,7 @@
                     <button 
                         type="button"
                         wire:click="toggleElementApproved({{ $element->id }})" 
-                        class="w-4 h-4 rounded border transition flex items-center justify-center shrink-0 cursor-pointer {{ $element->is_approved ? 'bg-ok border-ok/30 text-white ' : 'border-line-strong hover:border-ok/30 bg-surface text-transparent hover:text-ok' }}"
+                        class="w-4 h-4 rounded border transition flex items-center justify-center shrink-0 cursor-pointer {{ $element->is_approved ? 'bg-ok border-ok/30 text-white ' : 'border-line-strong hover:border-ok/30 bg-surface text-transparent hover:text-ok-ink' }}"
                         title="{{ $element->is_approved ? __('Item approved (:type) on :date. Click to uncheck', ['type' => $element->approval_type ?? 'OK', 'date' => $element->approved_at?->translatedFormat('d M') ?? 'sin fecha']) : __('Mark approval for this item') }}">
                         <x-lucide-check class="w-3 h-3 stroke-[3]" />
                     </button>
@@ -430,11 +430,11 @@
 
                         <!-- Approval Info Badge if Approved -->
                         @if($element->is_approved)
-                            <span class="inline-flex items-center gap-1 text-meta font-medium text-ok" title="{{ __('Approved by :type (:date)', ['type' => $element->approval_type ?? 'OK', 'date' => $element->approved_at?->format('d/m/Y') ?? 'Sin fecha']) }}">
-                                <x-lucide-check-circle-2 class="w-3.5 h-3.5 text-ok" />
+                            <span class="inline-flex items-center gap-1 text-meta font-medium text-ok-ink" title="{{ __('Approved by :type (:date)', ['type' => $element->approval_type ?? 'OK', 'date' => $element->approved_at?->format('d/m/Y') ?? 'Sin fecha']) }}">
+                                <x-lucide-check-circle-2 class="w-3.5 h-3.5 text-ok-ink" />
                                 <span>{{ $element->approval_type ?? __('Approved') }}</span>
                                 @if($element->approved_at)
-                                    <span class="font-normal text-ok">({{ $element->approved_at->translatedFormat('d M') }})</span>
+                                    <span class="font-normal text-ok-ink">({{ $element->approved_at->translatedFormat('d M') }})</span>
                                 @endif
                             </span>
                         @endif
@@ -465,7 +465,7 @@
                             type="button" 
                             @click.stop="copyPath()"
                             class="ui-btn ui-btn-ghost ui-btn-sm select-none"
-                            :class="copied ? 'text-ok' : ''"
+                            :class="copied ? 'text-ok-ink' : ''"
                             title="{{ __('Click to copy server path: ') . $element->file_url }}"
                         >
                             <template x-if="!copied">
@@ -476,7 +476,7 @@
                                 </span>
                             </template>
                             <template x-if="copied">
-                                <span class="flex items-center gap-1 text-ok font-semibold">
+                                <span class="flex items-center gap-1 text-ok-ink font-semibold">
                                     <x-lucide-check class="w-3 h-3 stroke-[3]" />
                                     <span>{{ __('Copied!') }}</span>
                                 </span>
@@ -626,7 +626,7 @@
                         <!-- Target Piece Summary Box -->
                         <div class="p-3.5 bg-canvas border border-line rounded-card flex items-center justify-between gap-3 shrink-0">
                             <div class="flex items-center gap-3 min-w-0">
-                                <div class="w-9 h-9 rounded-control bg-ok-soft border border-ok/30 flex items-center justify-center shrink-0 text-ok">
+                                <div class="w-9 h-9 rounded-control bg-ok-soft border border-ok/30 flex items-center justify-center shrink-0 text-ok-ink">
                                     <x-lucide-layers class="w-4.5 h-4.5" />
                                 </div>
                                 <div class="min-w-0">
@@ -660,8 +660,8 @@
                                     class="relative p-3.5 sm:p-4 rounded-card border text-left transition-all flex flex-col justify-between cursor-pointer select-none {{ $pieceApprovalType === 'camila' ? 'border-ok/30 bg-ok-soft ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2' }}">
                                     <div class="flex items-start justify-between w-full gap-2">
                                         <div class="min-w-0 flex-1">
-                                            <span class="text-xs {{ $pieceApprovalType === 'camila' ? 'text-ok font-medium' : 'text-ink-3 font-normal' }} block">{{ __('Approved by') }}</span>
-                                            <span class="text-sm sm:text-base font-semibold {{ $pieceApprovalType === 'camila' ? 'text-ok' : 'text-ink' }} block  mt-0.5 leading-snug">{{ __('Camila') }}</span>
+                                            <span class="text-xs {{ $pieceApprovalType === 'camila' ? 'text-ok-ink font-medium' : 'text-ink-3 font-normal' }} block">{{ __('Approved by') }}</span>
+                                            <span class="text-sm sm:text-base font-semibold {{ $pieceApprovalType === 'camila' ? 'text-ok-ink' : 'text-ink' }} block  mt-0.5 leading-snug">{{ __('Camila') }}</span>
                                         </div>
                                         @if($pieceApprovalType === 'camila')
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-ok text-white shrink-0  mt-0.5">
@@ -669,7 +669,7 @@
                                             </span>
                                         @endif
                                     </div>
-                                    <div class="text-meta {{ $pieceApprovalType === 'camila' ? 'text-ok font-medium' : 'text-ink-3' }} leading-tight mt-2.5">
+                                    <div class="text-meta {{ $pieceApprovalType === 'camila' ? 'text-ok-ink font-medium' : 'text-ink-3' }} leading-tight mt-2.5">
                                         {{ __('Internal validation') }}
                                     </div>
                                 </button>
@@ -681,10 +681,10 @@
                                     class="relative p-3.5 sm:p-4 rounded-card border text-left transition-all flex flex-col justify-between cursor-pointer select-none {{ ($pieceApprovalType === 'manager' || $pieceApprovalType === 'gabriela') ? 'border-ok/30 bg-ok-soft ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2' }}">
                                     <div class="flex items-start justify-between w-full gap-2">
                                         <div class="min-w-0 flex-1">
-                                            <span class="text-xs {{ ($pieceApprovalType === 'manager' || $pieceApprovalType === 'gabriela') ? 'text-ok font-medium' : 'text-ink-3 font-normal' }} block">{{ __('Approved by') }}</span>
+                                            <span class="text-xs {{ ($pieceApprovalType === 'manager' || $pieceApprovalType === 'gabriela') ? 'text-ok-ink font-medium' : 'text-ink-3 font-normal' }} block">{{ __('Approved by') }}</span>
                                             <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
-                                                <span class="text-sm sm:text-base font-semibold {{ ($pieceApprovalType === 'manager' || $pieceApprovalType === 'gabriela') ? 'text-ok' : 'text-ink' }}  leading-snug">{{ $managerName ?? \App\Models\Setting::getManagerName() }}</span>
-                                                <span class="text-xs font-normal {{ ($pieceApprovalType === 'manager' || $pieceApprovalType === 'gabriela') ? 'text-ok' : 'text-ink-3' }}">({{ __('Manager') }})</span>
+                                                <span class="text-sm sm:text-base font-semibold {{ ($pieceApprovalType === 'manager' || $pieceApprovalType === 'gabriela') ? 'text-ok-ink' : 'text-ink' }}  leading-snug">{{ $managerName ?? \App\Models\Setting::getManagerName() }}</span>
+                                                <span class="text-xs font-normal {{ ($pieceApprovalType === 'manager' || $pieceApprovalType === 'gabriela') ? 'text-ok-ink' : 'text-ink-3' }}">({{ __('Manager') }})</span>
                                             </div>
                                         </div>
                                         @if($pieceApprovalType === 'manager' || $pieceApprovalType === 'gabriela')
@@ -693,7 +693,7 @@
                                             </span>
                                         @endif
                                     </div>
-                                    <div class="text-meta {{ ($pieceApprovalType === 'manager' || $pieceApprovalType === 'gabriela') ? 'text-ok font-medium' : 'text-ink-3' }} leading-tight mt-2.5">
+                                    <div class="text-meta {{ ($pieceApprovalType === 'manager' || $pieceApprovalType === 'gabriela') ? 'text-ok-ink font-medium' : 'text-ink-3' }} leading-tight mt-2.5">
                                         {{ __('Manager Validation') }}
                                     </div>
                                 </button>
@@ -705,8 +705,8 @@
                                     class="relative p-3.5 sm:p-4 rounded-card border text-left transition-all flex flex-col justify-between cursor-pointer select-none {{ $pieceApprovalType === 'cliente' ? 'border-ok/30 bg-ok-soft ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2' }}">
                                     <div class="flex items-start justify-between w-full gap-2">
                                         <div class="min-w-0 flex-1">
-                                            <span class="text-xs {{ $pieceApprovalType === 'cliente' ? 'text-ok font-medium' : 'text-ink-3 font-normal' }} block">{{ __('Approved by') }}</span>
-                                            <span class="text-sm sm:text-base font-semibold {{ $pieceApprovalType === 'cliente' ? 'text-ok' : 'text-ink' }} block  mt-0.5 leading-snug">{{ __('Client') }}</span>
+                                            <span class="text-xs {{ $pieceApprovalType === 'cliente' ? 'text-ok-ink font-medium' : 'text-ink-3 font-normal' }} block">{{ __('Approved by') }}</span>
+                                            <span class="text-sm sm:text-base font-semibold {{ $pieceApprovalType === 'cliente' ? 'text-ok-ink' : 'text-ink' }} block  mt-0.5 leading-snug">{{ __('Client') }}</span>
                                         </div>
                                         @if($pieceApprovalType === 'cliente')
                                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-ok text-white shrink-0  mt-0.5">
@@ -714,7 +714,7 @@
                                             </span>
                                         @endif
                                     </div>
-                                    <div class="text-meta {{ $pieceApprovalType === 'cliente' ? 'text-ok font-medium' : 'text-ink-3' }} leading-tight mt-2.5">
+                                    <div class="text-meta {{ $pieceApprovalType === 'cliente' ? 'text-ok-ink font-medium' : 'text-ink-3' }} leading-tight mt-2.5">
                                         {{ __('Direct confirmation') }}
                                     </div>
                                 </button>
@@ -730,29 +730,29 @@
                                 <button 
                                     type="button" 
                                     wire:click="$set('pieceApprovalDatePreset', 'today')" 
-                                    class="flex items-center justify-center gap-2 p-2.5 rounded-card border text-xs transition cursor-pointer select-none {{ $pieceApprovalDatePreset === 'today' ? 'border-ok/30 bg-ok-soft text-ok font-semibold ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2 font-medium' }}">
-                                    <x-lucide-calendar class="w-3.5 h-3.5 {{ $pieceApprovalDatePreset === 'today' ? 'text-ok' : 'text-ink-3' }}" />
+                                    class="flex items-center justify-center gap-2 p-2.5 rounded-card border text-xs transition cursor-pointer select-none {{ $pieceApprovalDatePreset === 'today' ? 'border-ok/30 bg-ok-soft text-ok-ink font-semibold ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2 font-medium' }}">
+                                    <x-lucide-calendar class="w-3.5 h-3.5 {{ $pieceApprovalDatePreset === 'today' ? 'text-ok-ink' : 'text-ink-3' }}" />
                                     <span>{{ __('Today') }}</span>
                                 </button>
                                 <button 
                                     type="button" 
                                     wire:click="$set('pieceApprovalDatePreset', 'yesterday')" 
-                                    class="flex items-center justify-center gap-2 p-2.5 rounded-card border text-xs transition cursor-pointer select-none {{ $pieceApprovalDatePreset === 'yesterday' ? 'border-ok/30 bg-ok-soft text-ok font-semibold ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2 font-medium' }}">
-                                    <x-lucide-history class="w-3.5 h-3.5 {{ $pieceApprovalDatePreset === 'yesterday' ? 'text-ok' : 'text-ink-3' }}" />
+                                    class="flex items-center justify-center gap-2 p-2.5 rounded-card border text-xs transition cursor-pointer select-none {{ $pieceApprovalDatePreset === 'yesterday' ? 'border-ok/30 bg-ok-soft text-ok-ink font-semibold ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2 font-medium' }}">
+                                    <x-lucide-history class="w-3.5 h-3.5 {{ $pieceApprovalDatePreset === 'yesterday' ? 'text-ok-ink' : 'text-ink-3' }}" />
                                     <span>{{ __('Yesterday') }}</span>
                                 </button>
                                 <button 
                                     type="button" 
                                     wire:click="$set('pieceApprovalDatePreset', 'custom')" 
-                                    class="flex items-center justify-center gap-2 p-2.5 rounded-card border text-xs transition cursor-pointer select-none {{ $pieceApprovalDatePreset === 'custom' ? 'border-ok/30 bg-ok-soft text-ok font-semibold ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2 font-medium' }}">
-                                    <x-lucide-calendar-days class="w-3.5 h-3.5 {{ $pieceApprovalDatePreset === 'custom' ? 'text-ok' : 'text-ink-3' }}" />
+                                    class="flex items-center justify-center gap-2 p-2.5 rounded-card border text-xs transition cursor-pointer select-none {{ $pieceApprovalDatePreset === 'custom' ? 'border-ok/30 bg-ok-soft text-ok-ink font-semibold ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2 font-medium' }}">
+                                    <x-lucide-calendar-days class="w-3.5 h-3.5 {{ $pieceApprovalDatePreset === 'custom' ? 'text-ok-ink' : 'text-ink-3' }}" />
                                     <span>{{ __('Specific date') }}</span>
                                 </button>
                                 <button 
                                     type="button" 
                                     wire:click="$set('pieceApprovalDatePreset', 'none')" 
-                                    class="flex items-center justify-center gap-2 p-2.5 rounded-card border text-xs transition cursor-pointer select-none {{ $pieceApprovalDatePreset === 'none' ? 'border-ok/30 bg-ok-soft text-ok font-semibold ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2 font-medium' }}">
-                                    <x-lucide-minus-circle class="w-3.5 h-3.5 {{ $pieceApprovalDatePreset === 'none' ? 'text-ok' : 'text-ink-3' }}" />
+                                    class="flex items-center justify-center gap-2 p-2.5 rounded-card border text-xs transition cursor-pointer select-none {{ $pieceApprovalDatePreset === 'none' ? 'border-ok/30 bg-ok-soft text-ok-ink font-semibold ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2 font-medium' }}">
+                                    <x-lucide-minus-circle class="w-3.5 h-3.5 {{ $pieceApprovalDatePreset === 'none' ? 'text-ok-ink' : 'text-ink-3' }}" />
                                     <span>{{ __('No date') }}</span>
                                 </button>
                             </div>
@@ -802,7 +802,7 @@
                             type="button" 
                             wire:click="submitPieceApproval" 
                             wire:loading.attr="disabled"
-                            class="px-4 py-1.5 rounded-control bg-ok hover:bg-ok disabled:opacity-50 text-white font-medium text-xs  transition flex items-center gap-1.5 cursor-pointer">
+                            class="px-4 py-1.5 rounded-control bg-ok-ink hover:opacity-90 disabled:opacity-50 text-white font-medium text-xs  transition flex items-center gap-1.5 cursor-pointer">
                             <x-lucide-loader-2 wire:loading wire:target="submitPieceApproval" class="w-3.5 h-3.5 animate-spin" />
                             @if($pieceApprovalDirectToAlta)
                                 <x-lucide-rocket wire:loading.remove wire:target="submitPieceApproval" class="w-3.5 h-3.5" />

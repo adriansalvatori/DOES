@@ -30,7 +30,7 @@
             </form>
 
             @if(session('success_cs'))
-                <p class="text-meta text-ok flex items-center gap-1.5"><x-lucide-check class="w-3.5 h-3.5" /> {{ session('success_cs') }}</p>
+                <p class="text-meta text-ok-ink flex items-center gap-1.5"><x-lucide-check class="w-3.5 h-3.5" /> {{ session('success_cs') }}</p>
             @endif
             @error('cs_whatsapp_phone')
                 <p class="text-meta text-danger">{{ $message }}</p>
@@ -80,7 +80,7 @@
             </form>
 
             @if(session('success_manager'))
-                <p class="text-meta text-ok flex items-center gap-1.5"><x-lucide-check class="w-3.5 h-3.5" /> {{ session('success_manager') }}</p>
+                <p class="text-meta text-ok-ink flex items-center gap-1.5"><x-lucide-check class="w-3.5 h-3.5" /> {{ session('success_manager') }}</p>
             @endif
             @error('manager_id')
                 <p class="text-meta text-danger">{{ $message }}</p>
@@ -92,7 +92,7 @@
     </div>
 
     @if(session('success_user'))
-        <div class="px-3.5 py-2.5 bg-ok-soft text-ok border border-line rounded-card text-body flex items-center gap-2 shrink-0">
+        <div class="px-3.5 py-2.5 bg-ok-soft text-ok-ink border border-line rounded-card text-body flex items-center gap-2 shrink-0">
             <x-lucide-check class="w-4 h-4 shrink-0" />
             <span>{{ session('success_user') }}</span>
         </div>

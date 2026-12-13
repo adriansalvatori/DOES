@@ -14,7 +14,7 @@
     $valueClass = match ($tone) {
         'danger' => 'text-danger',
         'warn' => 'text-warn',
-        'ok' => 'text-ok',
+        'ok' => 'text-ok-ink',
         default => 'text-ink',
     };
 @endphp

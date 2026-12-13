@@ -29,7 +29,7 @@
      @class([
          '@container group/card relative rounded-control border px-2 py-1.5 text-left transition-shadow',
          'border-line bg-surface hover:border-line-strong hover:shadow-xs' => ! $done,
-         'border-line bg-canvas' => $done,
+         'border-line/60 bg-transparent' => $done,
          'border-l-2 border-l-danger' => $isLate || $isCarried,
          'cursor-grab active:cursor-grabbing' => $editable,
          'cursor-pointer' => ! $editable,
@@ -37,12 +37,12 @@
      ])>
     <div class="flex items-start gap-2">
         @if($editable)
-            <input type="checkbox" class="mt-px shrink-0 cursor-pointer rounded border-line-strong" aria-label="{{ __('Done') }}: {{ $task->title }}" @checked($done)
+            <input type="checkbox" class="ui-check mt-px" aria-label="{{ __('Done') }}: {{ $task->title }}" @checked($done)
                    x-on:click.stop x-on:change="$wire.toggleTask({{ $task->id }})">
         @elseif($done)
-            <x-lucide-check class="mt-px h-3.5 w-3.5 shrink-0 text-ok" aria-label="{{ __('Done') }}" />
+            <x-lucide-check class="mt-px h-3.5 w-3.5 shrink-0 text-ok-ink" aria-label="{{ __('Done') }}" />
         @endif
-        <div @class(['min-w-0 flex-1', 'opacity-55' => $done])>
+        <div @class(['min-w-0 flex-1', 'opacity-35' => $done])>
             <div class="flex min-w-0 items-center gap-1 text-[11px] leading-4">
                 @if($workOrder?->number || $deliverable->wo_number)
                     <x-wo-badge :number="$workOrder?->number ?: $deliverable->wo_number" class="px-1! py-0! text-[10px]!" />

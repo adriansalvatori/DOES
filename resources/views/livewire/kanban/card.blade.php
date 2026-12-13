@@ -30,7 +30,7 @@
             wire:click="toggleDoneToday({{ $order->id }})"
             @click.stop
             type="button"
-            class="w-4 h-4 rounded-full border transition flex items-center justify-center shrink-0 cursor-pointer {{ $isDone ? 'bg-ok border-ok text-white' : 'border-line-strong hover:border-ok bg-surface text-transparent hover:text-ok/50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100' }}"
+            class="w-4 h-4 rounded-full border transition flex items-center justify-center shrink-0 cursor-pointer {{ $isDone ? 'bg-ok border-ok text-white' : 'border-line-strong hover:border-ok bg-surface text-transparent hover:text-ok-ink/50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100' }}"
             title="{{ $isDone ? __('Completed (Click to uncheck)') : __('Mark as completed') }}"
             aria-label="{{ $isDone ? __('Completed (Click to uncheck)') : __('Mark as completed') }}"
             aria-pressed="{{ $isDone ? 'true' : 'false' }}">
@@ -114,7 +114,7 @@
 
         <div class="ml-auto flex items-center gap-2 shrink-0 text-meta text-ink-3 tabular-nums">
             @if($elementCount > 0)
-                <span class="inline-flex items-center gap-1 {{ $readyCount === $elementCount ? 'text-ok' : '' }}" title="{{ __('Pieces ready') }}: {{ $readyCount }}/{{ $elementCount }} {{ __('ready for production') }}{{ $activeStage ? ' • ' . $activeStage->name : '' }}">
+                <span class="inline-flex items-center gap-1 {{ $readyCount === $elementCount ? 'text-ok-ink' : '' }}" title="{{ __('Pieces ready') }}: {{ $readyCount }}/{{ $elementCount }} {{ __('ready for production') }}{{ $activeStage ? ' • ' . $activeStage->name : '' }}">
                     <x-lucide-layers class="w-3.5 h-3.5" aria-hidden="true" />
                     {{ $readyCount }}/{{ $elementCount }}
                 </span>

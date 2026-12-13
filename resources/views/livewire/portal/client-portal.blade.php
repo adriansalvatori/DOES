@@ -12,7 +12,7 @@
             {{-- Accent Top Bar --}}
             <div class="absolute top-0 inset-x-0 h-1 bg-gold"></div>
 
-            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-ok-soft text-ok text-meta font-medium">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-ok-soft text-ok-ink text-meta font-medium">
                 <span class="w-1.5 h-1.5 rounded-full bg-ok"></span>
                 <span>{{ __('Live tracking') }}</span>
             </div>

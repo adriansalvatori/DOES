@@ -29,7 +29,7 @@
     @if($feedbackMessage)
         <div x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 4000)"
              class="flex items-center justify-between gap-2 rounded-card border border-line bg-surface px-3 py-2 text-body text-ink">
-            <span class="flex items-center gap-2"><x-lucide-check-circle-2 class="h-4 w-4 shrink-0 text-ok" />{{ $feedbackMessage }}</span>
+            <span class="flex items-center gap-2"><x-lucide-check-circle-2 class="h-4 w-4 shrink-0 text-ok-ink" />{{ $feedbackMessage }}</span>
             <button type="button" @click="show = false" class="ui-btn ui-btn-ghost ui-btn-icon ui-btn-sm" aria-label="{{ __('Close') }}"><x-lucide-x /></button>
         </div>
     @endif

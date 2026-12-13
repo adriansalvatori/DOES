@@ -266,7 +266,7 @@
 
             <div class="min-h-0 flex-1 overflow-y-auto">
                 @if($noticeText)
-                    <div class="mx-5 mt-4 flex items-start justify-between gap-3 rounded-card px-3 py-2 text-body {{ $noticeTone === 'danger' ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok' }}" role="status" data-notice="{{ $noticeTone }}">
+                    <div class="mx-5 mt-4 flex items-start justify-between gap-3 rounded-card px-3 py-2 text-body {{ $noticeTone === 'danger' ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok-ink' }}" role="status" data-notice="{{ $noticeTone }}">
                         <span>{{ $noticeText }}</span>
                         <button type="button" wire:click="dismissNotice" class="shrink-0" aria-label="{{ __('Dismiss') }}"><x-lucide-x class="h-4 w-4" /></button>
                     </div>

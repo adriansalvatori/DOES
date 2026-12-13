@@ -26,7 +26,7 @@
     <p @class(['truncate text-[11px] leading-4', 'text-ink-2' => ! $isPast, 'text-ink-3' => $isPast])>
         {{ $isNext ? $monthDay($date).' – '.$monthDay($date->addDays(4)) : $monthDay($date) }}
     </p>
-    <p @class(['text-[11px] leading-4 tabular-nums', 'truncate' => ! $stacked, 'text-ok' => $totals['total'] > 0 && $done === $totals['total'], 'text-danger' => $isPast && $totals['open'] > 0, 'text-ink-3' => ! ($isPast && $totals['open'] > 0) && ! ($totals['total'] > 0 && $done === $totals['total'])])>
+    <p @class(['text-[11px] leading-4 tabular-nums', 'truncate' => ! $stacked, 'text-ok-ink' => $totals['total'] > 0 && $done === $totals['total'], 'text-danger' => $isPast && $totals['open'] > 0, 'text-ink-3' => ! ($isPast && $totals['open'] > 0) && ! ($totals['total'] > 0 && $done === $totals['total'])])>
         {{ __(':done of :total completed', ['done' => $done, 'total' => $totals['total']]) }}
     </p>
 </div>

@@ -72,8 +72,11 @@
     --color-warn-soft: #fbf2e1;
     --color-info: #2152c4;
     --color-info-soft: #eaf0fc;
-    --color-ok: #1b7442;
-    --color-ok-soft: #e6f3ea;
+    /* Green (Adrian, 2026-12-12: lighter and more saturated). #00BC7D is for fills, checkboxes and dots; as text it only
+       reaches 2.5:1, so green text uses ok-ink, the same hue deep enough for 4.5:1 on white and on ok-soft. */
+    --color-ok: #00bc7d;
+    --color-ok-ink: #007f56;
+    --color-ok-soft: #e6f8f1;
 
     /* Fixed identifiers */
     --color-wo: #1c1917;
@@ -135,6 +138,7 @@ body {
  *   Surfaces:         .ui-card  .ui-section-title  .ui-label (form label)  .ui-kbd
  *   Tables:           <table class="ui-table">  (sticky sentence-case header, 44px rows, hover tint)
  *   Done work:        .ui-done  (dimmed, never struck through)
+ *   Task tick:        <input type="checkbox" class="ui-check">  (green box, white tick when checked)
  *   Dense grid:       <table class="ui-grid"> + .ui-cell-input / .ui-cell-button / .ui-pill  (Excel-style: 28px rows, always-on inputs)
  */
 @layer components {
@@ -229,6 +233,27 @@ body {
 
     .ui-done {
         @apply text-ink-3;
+    }
+
+    /* A task's done tick. Drawn by hand because the browser's accent color puts a dark tick on this green. */
+    .ui-check {
+        @apply h-3.5 w-3.5 shrink-0 cursor-pointer appearance-none rounded-[4px] border border-line-strong bg-surface transition-colors;
+        background-position: center;
+        background-repeat: no-repeat;
+        background-size: 100% 100%;
+    }
+    .ui-check:hover:not(:disabled) {
+        @apply border-ok;
+    }
+    .ui-check:checked {
+        @apply border-ok bg-ok;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='M4 8.5l2.6 2.6L12 5.5'/%3e%3c/svg%3e");
+    }
+    .ui-check:focus-visible {
+        @apply outline-2 outline-offset-2 outline-ok-ink;
+    }
+    .ui-check:disabled {
+        @apply cursor-default opacity-60;
     }
 
     /* Dense grid for Excel-style screens (Overview): 28px rows, 12px text, cells that are always inputs. */

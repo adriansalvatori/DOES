@@ -94,8 +94,8 @@
     @if($activeTab === 'general')
         <div class="space-y-6">
             @if(session('success_profile'))
-                <div class="p-3.5 bg-ok-soft border border-line text-ok rounded-control text-xs font-medium flex items-center gap-2">
-                    <x-lucide-check-circle-2 class="w-4 h-4 text-ok shrink-0" />
+                <div class="p-3.5 bg-ok-soft border border-line text-ok-ink rounded-control text-xs font-medium flex items-center gap-2">
+                    <x-lucide-check-circle-2 class="w-4 h-4 text-ok-ink shrink-0" />
                     <span>{{ session('success_profile') }}</span>
                 </div>
             @endif
@@ -384,8 +384,8 @@
     @if($activeTab === 'preferences')
         <div class="space-y-6">
             @if(session('success_preferences'))
-                <div class="p-3.5 bg-ok-soft border border-line text-ok rounded-control text-xs font-medium flex items-center gap-2">
-                    <x-lucide-check-circle-2 class="w-4 h-4 text-ok shrink-0" />
+                <div class="p-3.5 bg-ok-soft border border-line text-ok-ink rounded-control text-xs font-medium flex items-center gap-2">
+                    <x-lucide-check-circle-2 class="w-4 h-4 text-ok-ink shrink-0" />
                     <span>{{ session('success_preferences') }}</span>
                 </div>
             @endif
@@ -490,8 +490,8 @@
     @if($activeTab === 'security')
         <div class="space-y-6">
             @if(session('success_password'))
-                <div class="p-3.5 bg-ok-soft border border-line text-ok rounded-control text-xs font-medium flex items-center gap-2">
-                    <x-lucide-check-circle-2 class="w-4 h-4 text-ok shrink-0" />
+                <div class="p-3.5 bg-ok-soft border border-line text-ok-ink rounded-control text-xs font-medium flex items-center gap-2">
+                    <x-lucide-check-circle-2 class="w-4 h-4 text-ok-ink shrink-0" />
                     <span>{{ session('success_password') }}</span>
                 </div>
             @endif
@@ -601,8 +601,8 @@
                         </div>
 
                         @if(session('recovery_email_sent'))
-                            <div class="p-3 bg-ok-soft border border-line text-ok rounded-control text-xs font-medium flex items-center gap-2">
-                                <x-lucide-check-circle-2 class="w-4 h-4 text-ok shrink-0" />
+                            <div class="p-3 bg-ok-soft border border-line text-ok-ink rounded-control text-xs font-medium flex items-center gap-2">
+                                <x-lucide-check-circle-2 class="w-4 h-4 text-ok-ink shrink-0" />
                                 <span>{{ session('recovery_email_sent') }}</span>
                             </div>
                         @endif

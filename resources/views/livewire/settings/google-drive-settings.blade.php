@@ -2,7 +2,7 @@
     <x-ui.page-header :title="__('Google Drive')" :subtitle="__('Google account where DOES stores order files.')" />
 
     @if(session()->has('success'))
-        <div class="bg-ok-soft text-ok border border-line rounded-card px-3.5 py-2.5 text-body flex items-center gap-2 shrink-0">
+        <div class="bg-ok-soft text-ok-ink border border-line rounded-card px-3.5 py-2.5 text-body flex items-center gap-2 shrink-0">
             <x-lucide-check class="w-4 h-4 shrink-0" />
             <span>{{ session('success') }}</span>
         </div>
@@ -98,7 +98,7 @@
 
         @if($testMessage)
             <div class="px-4 pb-3">
-                <div class="{{ $testPassed ? 'bg-ok-soft text-ok' : 'bg-danger-soft text-danger' }} rounded-control px-3 py-2 text-body flex items-start gap-2">
+                <div class="{{ $testPassed ? 'bg-ok-soft text-ok-ink' : 'bg-danger-soft text-danger' }} rounded-control px-3 py-2 text-body flex items-start gap-2">
                     @if($testPassed)
                         <x-lucide-check class="w-4 h-4 shrink-0 mt-0.5" />
                     @else

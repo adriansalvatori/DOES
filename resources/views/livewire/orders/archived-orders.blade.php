@@ -17,7 +17,7 @@
 <div class="h-full flex flex-col gap-4 min-h-0 overflow-y-auto custom-vertical-scrollbar">
     @if(session()->has('message'))
         <div x-data="{ show: true }" x-show="show" class="flex shrink-0 items-center justify-between gap-2 rounded-card border border-line bg-surface px-3 py-2 text-body text-ink">
-            <span class="flex items-center gap-2"><x-lucide-check-circle class="h-4 w-4 shrink-0 text-ok" />{{ session('message') }}</span>
+            <span class="flex items-center gap-2"><x-lucide-check-circle class="h-4 w-4 shrink-0 text-ok-ink" />{{ session('message') }}</span>
             <button type="button" @click="show = false" class="ui-btn ui-btn-ghost ui-btn-icon ui-btn-sm" aria-label="{{ __('Close') }}"><x-lucide-x /></button>
         </div>
     @endif

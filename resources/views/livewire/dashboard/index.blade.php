@@ -80,7 +80,7 @@
 
     @if (session()->has('message'))
         <div class="flex items-center gap-2 rounded-card border border-line bg-surface px-3 py-2 text-body text-ink">
-            <x-lucide-check-circle-2 class="w-4 h-4 text-ok shrink-0" />
+            <x-lucide-check-circle-2 class="w-4 h-4 text-ok-ink shrink-0" />
             <span class="truncate">{{ session('message') }}</span>
         </div>
     @endif

@@ -23,7 +23,7 @@
                 'bg-sunken text-ink-2' => $countTone === 'neutral',
                 'bg-danger-soft text-danger' => $countTone === 'danger',
                 'bg-warn-soft text-warn' => $countTone === 'warn',
-                'bg-ok-soft text-ok' => $countTone === 'ok',
+                'bg-ok-soft text-ok-ink' => $countTone === 'ok',
             ])>{{ $count }}</span>
         @endif
         <span class="flex-1"></span>

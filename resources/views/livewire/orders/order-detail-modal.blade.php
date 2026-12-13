@@ -385,8 +385,8 @@
 
             <!-- Flash Notification Banner -->
             @if (session()->has('message'))
-                <div class="bg-ok-soft border-b border-ok/30 text-ok px-5 py-2 text-xs font-medium flex items-center gap-2 shrink-0">
-                    <x-lucide-check-circle-2 class="w-4 h-4 text-ok shrink-0" />
+                <div class="bg-ok-soft border-b border-ok/30 text-ok-ink px-5 py-2 text-xs font-medium flex items-center gap-2 shrink-0">
+                    <x-lucide-check-circle-2 class="w-4 h-4 text-ok-ink shrink-0" />
                     <span>{{ session('message') }}</span>
                 </div>
             @endif
@@ -608,9 +608,9 @@
                                     
                                     {{-- Contactos de esta compañía --}}
                                     @if(!empty($clientContacts) && $clientContacts->isNotEmpty())
-                                        <div class="px-2.5 py-1 bg-ok-soft border-b border-ok/30 font-semibold text-meta  text-ok flex items-center justify-between">
+                                        <div class="px-2.5 py-1 bg-ok-soft border-b border-ok/30 font-semibold text-meta  text-ok-ink flex items-center justify-between">
                                             <span>{{ __('Contacts at this company') }}</span>
-                                            <x-lucide-user-check class="w-3 h-3 text-ok" />
+                                            <x-lucide-user-check class="w-3 h-3 text-ok-ink" />
                                         </div>
                                         @foreach($clientContacts as $c)
                                             <button 
@@ -650,13 +650,13 @@
                                         <button 
                                             type="button" 
                                             @click="$wire.createContactForCompany($wire.editResponsiblePerson); open = false;"
-                                            class="w-full text-left p-2.5 bg-ok-soft hover:bg-ok-soft text-ok border-t border-ok/30 transition font-semibold text-xs flex items-center justify-between gap-2 cursor-pointer"
+                                            class="w-full text-left p-2.5 bg-ok-soft hover:bg-ok-soft text-ok-ink border-t border-ok/30 transition font-semibold text-xs flex items-center justify-between gap-2 cursor-pointer"
                                         >
                                             <div class="flex items-center gap-1.5 min-w-0">
-                                                <x-lucide-user-plus class="w-4 h-4 text-ok shrink-0" />
+                                                <x-lucide-user-plus class="w-4 h-4 text-ok-ink shrink-0" />
                                                 <span class="truncate">{{ __('Create a contact for this company') }} <strong class="" x-text="$wire.editResponsiblePerson"></strong></span>
                                             </div>
-                                            <span class="text-meta text-ok bg-ok-soft px-1.5 py-0.5 rounded font-semibold shrink-0">{{ __('Create') }}</span>
+                                            <span class="text-meta text-ok-ink bg-ok-soft px-1.5 py-0.5 rounded font-semibold shrink-0">{{ __('Create') }}</span>
                                         </button>
                                     </div>
                                 </div>
@@ -678,7 +678,7 @@
                                         <button 
                                             type="button" 
                                             wire:click="openClientDetail" 
-                                            class="text-meta font-medium text-ok hover:text-ok flex items-center gap-1 cursor-pointer transition select-none"
+                                            class="text-meta font-medium text-ok-ink hover:text-ok-ink flex items-center gap-1 cursor-pointer transition select-none"
                                             title="{{ __('View client details') }}">
                                             <x-lucide-external-link class="w-3 h-3" />
                                             <span>{{ __('View Client') }}</span>
@@ -762,7 +762,7 @@
                                     class="absolute left-0 right-0 top-full mt-1 z-50 bg-surface border border-line rounded-control shadow-menu max-h-48 overflow-y-auto divide-y divide-line text-xs">
                                     
                                     @if(!empty($clientLocations))
-                                        <div class="px-2.5 py-1 bg-ok-soft border-b border-ok/30 font-semibold text-meta  text-ok flex items-center justify-between">
+                                        <div class="px-2.5 py-1 bg-ok-soft border-b border-ok/30 font-semibold text-meta  text-ok-ink flex items-center justify-between">
                                             <span>{{ __('Client locations') }}</span>
                                             <x-lucide-map-pin class="w-3 h-3 text-danger" />
                                         </div>
@@ -773,7 +773,7 @@
                                                 @click="selectLoc('{{ addslashes($cLoc) }}')" 
                                                 class="w-full text-left p-2 hover:bg-ok-soft focus:bg-ok-soft focus:outline-none cursor-pointer font-semibold text-ink  transition flex items-center justify-between">
                                                 <span>{{ $cLoc }}</span>
-                                                <span class="text-meta text-ok font-medium normal-case">({{ __('Registered') }})</span>
+                                                <span class="text-meta text-ok-ink font-medium normal-case">({{ __('Registered') }})</span>
                                             </button>
                                         @endforeach
                                     @endif
@@ -884,7 +884,7 @@
                                             class="w-full text-left p-2 hover:bg-sunken focus:bg-sunken focus:outline-none cursor-pointer font-medium text-ink transition flex items-center justify-between">
                                             <span>{{ $st->label() }}</span>
                                             @if($editCoreStatus === $st->value)
-                                                <x-lucide-check class="w-3.5 h-3.5 text-ok stroke-[3]" />
+                                                <x-lucide-check class="w-3.5 h-3.5 text-ok-ink stroke-[3]" />
                                             @endif
                                         </button>
                                     @endforeach
@@ -952,7 +952,7 @@
                                             class="w-full text-left p-2.5 hover:bg-sunken focus:bg-sunken focus:outline-none cursor-pointer text-ink-3 italic transition flex items-center justify-between">
                                             <span>{{ __('No Substatus') }}</span>
                                             @if(!$editSubstatus)
-                                                <x-lucide-check class="w-3.5 h-3.5 text-ok stroke-[3]" />
+                                                <x-lucide-check class="w-3.5 h-3.5 text-ok-ink stroke-[3]" />
                                             @endif
                                         </button>
                                         @foreach($substatuses as $sub)
@@ -963,7 +963,7 @@
                                                 class="w-full text-left p-2 hover:bg-sunken focus:bg-sunken focus:outline-none cursor-pointer transition flex items-center justify-between">
                                                 <span class="text-body text-ink">{{ $sub->label() }}</span>
                                                 @if($editSubstatus === $sub->value)
-                                                    <x-lucide-check class="w-3.5 h-3.5 text-ok stroke-[3]" />
+                                                    <x-lucide-check class="w-3.5 h-3.5 text-ok-ink stroke-[3]" />
                                                 @endif
                                             </button>
                                         @endforeach
@@ -1247,7 +1247,7 @@ JS;
                                             <button 
                                                 wire:click="toggleTaskStatus({{ $task->id }})" 
                                                 type="button"
-                                                class="w-4 h-4 rounded border transition flex items-center justify-center shrink-0 cursor-pointer {{ $task->isDone() ? 'bg-ok border-ok/30 text-white ' : 'border-line-strong hover:border-ok/30 bg-surface text-transparent hover:text-ok' }}"
+                                                class="w-4 h-4 rounded border transition flex items-center justify-center shrink-0 cursor-pointer {{ $task->isDone() ? 'bg-ok border-ok/30 text-white ' : 'border-line-strong hover:border-ok/30 bg-surface text-transparent hover:text-ok-ink' }}"
                                                 title="{{ $task->isDone() ? __('Mark as pending') : __('Mark as completed') }}">
                                                 <x-lucide-check class="w-3 h-3 stroke-[3]" />
                                             </button>
@@ -4029,7 +4029,7 @@ JS;
                                     <label class="flex items-start gap-2.5 p-2.5 rounded-control border cursor-pointer transition {{ $subtaskApprovalImpact === 'keep' ? 'bg-surface border-warn/30 ring-1 ring-line-strong  font-medium text-ink' : 'bg-warn-soft border-warn/30 text-ink-2 hover:bg-surface' }}">
                                         <input type="radio" wire:model.live="subtaskApprovalImpact" value="keep" class="mt-0.5 text-warn focus:ring-line-strong">
                                         <div>
-                                            <span class="block font-semibold text-ok">{{ __('Keep the approval (technical or internal tweak only)') }}</span>
+                                            <span class="block font-semibold text-ok-ink">{{ __('Keep the approval (technical or internal tweak only)') }}</span>
                                             <span class="block text-meta text-ink-3">{{ __('The approved artwork doesn\'t change visually, so no extra client approval is needed.') }}</span>
                                         </div>
                                     </label>
@@ -4102,8 +4102,8 @@ JS;
                                 class="relative p-3.5 sm:p-4 rounded-card border text-left transition-all flex flex-col justify-between cursor-pointer select-none {{ $approvalType === 'camila' ? 'border-ok/30 bg-ok-soft ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2' }}">
                                 <div class="flex items-start justify-between w-full gap-2">
                                     <div class="min-w-0 flex-1">
-                                        <span class="text-xs {{ $approvalType === 'camila' ? 'text-ok font-medium' : 'text-ink-3 font-normal' }} block">{{ __('Approved by') }}</span>
-                                        <span class="text-sm sm:text-base font-semibold {{ $approvalType === 'camila' ? 'text-ok' : 'text-ink' }} block  mt-0.5 leading-snug">{{ __('Camila') }}</span>
+                                        <span class="text-xs {{ $approvalType === 'camila' ? 'text-ok-ink font-medium' : 'text-ink-3 font-normal' }} block">{{ __('Approved by') }}</span>
+                                        <span class="text-sm sm:text-base font-semibold {{ $approvalType === 'camila' ? 'text-ok-ink' : 'text-ink' }} block  mt-0.5 leading-snug">{{ __('Camila') }}</span>
                                     </div>
                                     @if($approvalType === 'camila')
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-ok text-white shrink-0  mt-0.5">
@@ -4111,7 +4111,7 @@ JS;
                                         </span>
                                     @endif
                                 </div>
-                                <div class="text-meta {{ $approvalType === 'camila' ? 'text-ok font-medium' : 'text-ink-3' }} leading-tight mt-2.5">
+                                <div class="text-meta {{ $approvalType === 'camila' ? 'text-ok-ink font-medium' : 'text-ink-3' }} leading-tight mt-2.5">
                                     {{ __('Internal validation') }}
                                 </div>
                             </button>
@@ -4122,10 +4122,10 @@ JS;
                                 class="relative p-3.5 sm:p-4 rounded-card border text-left transition-all flex flex-col justify-between cursor-pointer select-none {{ ($approvalType === 'manager' || $approvalType === 'gabriela') ? 'border-ok/30 bg-ok-soft ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2' }}">
                                 <div class="flex items-start justify-between w-full gap-2">
                                     <div class="min-w-0 flex-1">
-                                        <span class="text-xs {{ ($approvalType === 'manager' || $approvalType === 'gabriela') ? 'text-ok font-medium' : 'text-ink-3 font-normal' }} block">{{ __('Approved by') }}</span>
+                                        <span class="text-xs {{ ($approvalType === 'manager' || $approvalType === 'gabriela') ? 'text-ok-ink font-medium' : 'text-ink-3 font-normal' }} block">{{ __('Approved by') }}</span>
                                         <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
-                                            <span class="text-sm sm:text-base font-semibold {{ ($approvalType === 'manager' || $approvalType === 'gabriela') ? 'text-ok' : 'text-ink' }}  leading-snug">{{ $managerName ?? \App\Models\Setting::getManagerName() }}</span>
-                                            <span class="text-xs font-normal {{ ($approvalType === 'manager' || $approvalType === 'gabriela') ? 'text-ok' : 'text-ink-3' }}">({{ __('Manager') }})</span>
+                                            <span class="text-sm sm:text-base font-semibold {{ ($approvalType === 'manager' || $approvalType === 'gabriela') ? 'text-ok-ink' : 'text-ink' }}  leading-snug">{{ $managerName ?? \App\Models\Setting::getManagerName() }}</span>
+                                            <span class="text-xs font-normal {{ ($approvalType === 'manager' || $approvalType === 'gabriela') ? 'text-ok-ink' : 'text-ink-3' }}">({{ __('Manager') }})</span>
                                         </div>
                                     </div>
                                     @if($approvalType === 'manager' || $approvalType === 'gabriela')
@@ -4134,7 +4134,7 @@ JS;
                                         </span>
                                     @endif
                                 </div>
-                                <div class="text-meta {{ ($approvalType === 'manager' || $approvalType === 'gabriela') ? 'text-ok font-medium' : 'text-ink-3' }} leading-tight mt-2.5">
+                                <div class="text-meta {{ ($approvalType === 'manager' || $approvalType === 'gabriela') ? 'text-ok-ink font-medium' : 'text-ink-3' }} leading-tight mt-2.5">
                                     {{ __('Manager Validation') }}
                                 </div>
                             </button>
@@ -4145,8 +4145,8 @@ JS;
                                 class="relative p-3.5 sm:p-4 rounded-card border text-left transition-all flex flex-col justify-between cursor-pointer select-none {{ $approvalType === 'cliente' ? 'border-ok/30 bg-ok-soft ring-2 ring-line-strong ' : 'border-line bg-canvas hover:bg-sunken hover:border-line-strong text-ink-2' }}">
                                 <div class="flex items-start justify-between w-full gap-2">
                                     <div class="min-w-0 flex-1">
-                                        <span class="text-xs {{ $approvalType === 'cliente' ? 'text-ok font-medium' : 'text-ink-3 font-normal' }} block">{{ __('Approved by') }}</span>
-                                        <span class="text-sm sm:text-base font-semibold {{ $approvalType === 'cliente' ? 'text-ok' : 'text-ink' }} block  mt-0.5 leading-snug">{{ __('Client') }}</span>
+                                        <span class="text-xs {{ $approvalType === 'cliente' ? 'text-ok-ink font-medium' : 'text-ink-3 font-normal' }} block">{{ __('Approved by') }}</span>
+                                        <span class="text-sm sm:text-base font-semibold {{ $approvalType === 'cliente' ? 'text-ok-ink' : 'text-ink' }} block  mt-0.5 leading-snug">{{ __('Client') }}</span>
                                     </div>
                                     @if($approvalType === 'cliente')
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-ok text-white shrink-0  mt-0.5">
@@ -4154,7 +4154,7 @@ JS;
                                         </span>
                                     @endif
                                 </div>
-                                <div class="text-meta {{ $approvalType === 'cliente' ? 'text-ok font-medium' : 'text-ink-3' }} leading-tight mt-2.5">
+                                <div class="text-meta {{ $approvalType === 'cliente' ? 'text-ok-ink font-medium' : 'text-ink-3' }} leading-tight mt-2.5">
                                     {{ __('Direct confirmation') }}
                                 </div>
                             </button>
@@ -4253,7 +4253,7 @@ JS;
                                                         </span>
                                                     @endif
                                                     @if($el->is_approved)
-                                                        <span class="inline-flex items-center gap-0.5 text-meta font-semibold text-ok bg-ok-soft border border-ok/30 px-1.5 py-0.5 rounded">
+                                                        <span class="inline-flex items-center gap-0.5 text-meta font-semibold text-ok-ink bg-ok-soft border border-ok/30 px-1.5 py-0.5 rounded">
                                                             <x-lucide-check class="w-2.5 h-2.5" />
                                                             <span>{{ __('Approved') }}</span>
                                                         </span>
@@ -4345,8 +4345,8 @@ JS;
                                 class="w-full text-xs text-ink placeholder:text-ink-3 bg-transparent resize-none border-0 p-0 focus:outline-none focus:ring-0 leading-relaxed outline-none"></textarea>
 
                             <!-- Uploading loader -->
-                            <div wire:loading.flex wire:target="approvalImage" class="flex flex-row items-center gap-2 mt-2 p-2 rounded-control bg-ok-soft border border-ok/30 text-xs text-ok" style="display: none;">
-                                <x-lucide-loader-2 class="w-4 h-4 animate-spin text-ok shrink-0 inline-block" />
+                            <div wire:loading.flex wire:target="approvalImage" class="flex flex-row items-center gap-2 mt-2 p-2 rounded-control bg-ok-soft border border-ok/30 text-xs text-ok-ink" style="display: none;">
+                                <x-lucide-loader-2 class="w-4 h-4 animate-spin text-ok-ink shrink-0 inline-block" />
                                 <span>{{ __('Loading support image...') }}</span>
                             </div>
 
@@ -4392,7 +4392,7 @@ JS;
 
                             <!-- Bottom Action Bar / Dropzone hints -->
                             <div class="flex items-center justify-between pt-2 border-t border-line mt-2 text-meta text-ink-3">
-                                <label for="approval-image-file" class="inline-flex items-center gap-1.5 font-medium hover:text-ok cursor-pointer transition select-none">
+                                <label for="approval-image-file" class="inline-flex items-center gap-1.5 font-medium hover:text-ok-ink cursor-pointer transition select-none">
                                     <x-lucide-paperclip class="w-3.5 h-3.5 text-ink-3" />
                                     <span>{{ __('Attach image') }}</span>
                                     <input type="file" id="approval-image-file" wire:model="approvalImage" accept="image/*" class="hidden" @change="if ($event.target.files && $event.target.files[0]) { setPreview($event.target.files[0]); }">
@@ -4427,7 +4427,7 @@ JS;
                             @if(!$measuresConfirmed)
                                 <span class="text-meta text-warn font-medium block">{{ __('If not checked, the order will be sent to RESOLVE to confirm measurements.') }}</span>
                             @else
-                                <span class="text-meta text-ok font-medium block">{{ __('Measurements ready for production.') }}</span>
+                                <span class="text-meta text-ok-ink font-medium block">{{ __('Measurements ready for production.') }}</span>
                             @endif
                         </div>
                     </label>
@@ -4440,13 +4440,13 @@ JS;
                             @if(!$estimateApproved)
                                 <span class="text-meta text-warn font-medium block">{{ __('If not checked, a pending estimate warning will be logged.') }}</span>
                             @else
-                                <span class="text-meta text-ok font-medium block">{{ __('Estimate verified by client.') }}</span>
+                                <span class="text-meta text-ok-ink font-medium block">{{ __('Estimate verified by client.') }}</span>
                             @endif
                         </div>
                     </label>
 
                     <!-- Live Dynamic Outcome Preview Banner -->
-                    <div class="p-3 rounded-card border text-xs leading-relaxed transition-all {{ !$measuresConfirmed ? 'bg-warn-soft border-warn/30 text-warn' : (!$estimateApproved ? 'bg-warn-soft border-warn/30 text-warn' : 'bg-ok-soft border-ok/30 text-ok') }}">
+                    <div class="p-3 rounded-card border text-xs leading-relaxed transition-all {{ !$measuresConfirmed ? 'bg-warn-soft border-warn/30 text-warn' : (!$estimateApproved ? 'bg-warn-soft border-warn/30 text-warn' : 'bg-ok-soft border-ok/30 text-ok-ink') }}">
                         <div class="flex items-start gap-2">
                             @if(!$measuresConfirmed)
                                 <x-lucide-alert-triangle class="w-4 h-4 text-warn shrink-0 mt-0.5" />
@@ -4461,9 +4461,9 @@ JS;
                                     {{ __('The order will move to the designer\'s inbox with substatus') }} <span class="font-semibold">{{ __('AWAITING ESTIMATE APPROVAL') }}</span> (SLA {{ $order?->isUrgente() ? __('same day') : '24h' }}).
                                 </div>
                             @else
-                                <x-lucide-check-circle-2 class="w-4 h-4 text-ok shrink-0 mt-0.5" />
+                                <x-lucide-check-circle-2 class="w-4 h-4 text-ok-ink shrink-0 mt-0.5" />
                                 <div>
-                                    <strong class="font-semibold block text-meta   text-ok">{{ __('Result: Ready for Print') }}</strong>
+                                    <strong class="font-semibold block text-meta   text-ok-ink">{{ __('Result: Ready for Print') }}</strong>
                                     {{ __('The order will move to the designer\'s inbox with substatus') }} <span class="font-semibold">{{ __('READY FOR ALTA') }}</span> @if($order?->isUrgente()) (<span class="font-semibold text-danger">{{ __('SAME DAY SLA') }}</span> {{ __('due to urgent order') }}). @else ({{ __('24h SLA for high-resolution prepress') }}). @endif
                                 </div>
                             @endif
@@ -4479,7 +4479,7 @@ JS;
                         type="button" 
                         wire:click="submitApproval" 
                         wire:loading.attr="disabled"
-                        class="px-4 py-1.5 rounded-control bg-ok hover:bg-ok disabled:opacity-50 text-white font-medium text-xs  transition flex items-center gap-1.5 cursor-pointer">
+                        class="px-4 py-1.5 rounded-control bg-ok-ink hover:opacity-90 disabled:opacity-50 text-white font-medium text-xs  transition flex items-center gap-1.5 cursor-pointer">
                         <x-lucide-loader-2 wire:loading wire:target="submitApproval" class="w-3.5 h-3.5 animate-spin" />
                         <span wire:loading.remove wire:target="submitApproval">{{ __('Process Approval') }}</span>
                         <span wire:loading wire:target="submitApproval">{{ __('Processing...') }}</span>

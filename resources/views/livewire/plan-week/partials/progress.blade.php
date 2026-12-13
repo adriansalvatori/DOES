@@ -73,7 +73,7 @@
             <p class="text-[11px] text-ink-3">{{ __('Plan kept') }}</p>
             @if($onTime)
                 @php $kept = (int) round($onTime['kept'] / $onTime['due'] * 100); @endphp
-                <p @class(['text-body font-semibold tabular-nums', 'text-ok' => $kept >= 80, 'text-warn' => $kept >= 50 && $kept < 80, 'text-danger' => $kept < 50])>{{ $kept }}% <span class="text-[11px] font-normal text-ink-3">{{ $onTime['kept'] }}/{{ $onTime['due'] }}</span></p>
+                <p @class(['text-body font-semibold tabular-nums', 'text-ok-ink' => $kept >= 80, 'text-warn' => $kept >= 50 && $kept < 80, 'text-danger' => $kept < 50])>{{ $kept }}% <span class="text-[11px] font-normal text-ink-3">{{ $onTime['kept'] }}/{{ $onTime['due'] }}</span></p>
             @else
                 <p class="text-body font-semibold text-ink-3">—</p>
             @endif
@@ -164,7 +164,7 @@
                     @if($group['open']->isNotEmpty())
                         <span class="shrink-0 rounded-full bg-warn-soft px-1.5 text-[11px] font-medium tabular-nums text-warn">{{ trans_choice('{1} 1 pending|[2,*] :count pending', $group['open']->count(), ['count' => $group['open']->count()]) }}</span>
                     @else
-                        <span class="shrink-0 text-[11px] text-ok">{{ __('All done') }}</span>
+                        <span class="shrink-0 text-[11px] text-ok-ink">{{ __('All done') }}</span>
                     @endif
                     <x-lucide-chevron-down class="h-3.5 w-3.5 shrink-0 text-ink-3 transition-transform" x-bind:class="open && 'rotate-180'" aria-hidden="true" />
                 </button>
@@ -180,10 +180,10 @@
                         @endphp
                         <li wire:key="type-task-{{ $task->id }}-{{ $done ? 'd' : 'o' }}" class="flex items-start gap-2 px-3 py-1 hover:bg-sunken">
                             @if($mayTick)
-                                <input type="checkbox" class="mt-0.5 shrink-0 cursor-pointer rounded border-line-strong" @checked($done) aria-label="{{ __('Done') }}: {{ $task->title }}"
+                                <input type="checkbox" class="ui-check mt-0.5" @checked($done) aria-label="{{ __('Done') }}: {{ $task->title }}"
                                        x-on:change="$wire.toggleTask({{ $task->id }})">
                             @elseif($done)
-                                <x-lucide-check class="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" aria-hidden="true" />
+                                <x-lucide-check class="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok-ink" aria-hidden="true" />
                             @else
                                 <span class="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border border-line-strong"></span>
                             @endif

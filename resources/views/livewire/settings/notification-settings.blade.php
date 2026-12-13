@@ -8,7 +8,7 @@
     <p class="text-meta text-ink-3 -mt-3 shrink-0">{{ __('Changes are saved instantly.') }}</p>
 
     @if(session('success'))
-        <div class="p-3 bg-ok-soft text-ok border border-line rounded-card text-body flex items-center gap-2 shrink-0">
+        <div class="p-3 bg-ok-soft text-ok-ink border border-line rounded-card text-body flex items-center gap-2 shrink-0">
             <x-lucide-check class="w-4 h-4 shrink-0" />
             <span>{{ session('success') }}</span>
         </div>

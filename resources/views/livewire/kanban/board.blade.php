@@ -184,7 +184,7 @@
 
     <!-- Alert Flash Message -->
     @if (session()->has('message'))
-        <div class="bg-ok-soft text-ok px-3 py-2 rounded-card text-body font-medium flex items-center gap-2 shrink-0">
+        <div class="bg-ok-soft text-ok-ink px-3 py-2 rounded-card text-body font-medium flex items-center gap-2 shrink-0">
             <x-lucide-check-circle-2 class="w-4 h-4 shrink-0" />
             <span class="truncate">{{ session('message') }}</span>
         </div>

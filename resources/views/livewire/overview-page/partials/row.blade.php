@@ -58,7 +58,7 @@
             <span class="shrink-0 text-[10px] font-bold opacity-50" title="{{ $row->reviewStatus ? __('Invoice') : __('Estimate') }}">{{ $row->reviewStatus ? 'INV' : 'EST' }}</span>
             <div class="min-w-0 flex-1">@include('livewire.overview-page.partials.input', $input('estimate_invoice_number', $workOrder->estimate_invoice_number, ['confirm' => __('Estimate / Invoice')]))</div>
             <button type="button" data-action="review" data-value="{{ $row->reviewStatus }}"
-                    @class(['inline-flex h-5 shrink-0 items-center gap-0.5 rounded px-1 text-[10px] font-bold', 'bg-ok-soft text-ok' => $row->reviewStatus, 'opacity-40 hover:bg-black/5 hover:opacity-100' => ! $row->reviewStatus])
+                    @class(['inline-flex h-5 shrink-0 items-center gap-0.5 rounded px-1 text-[10px] font-bold', 'bg-ok-soft text-ok-ink' => $row->reviewStatus, 'opacity-40 hover:bg-black/5 hover:opacity-100' => ! $row->reviewStatus])
                     title="{{ $row->reviewStatus ? __('Reviewed by :name', ['name' => $row->reviewStatus === 'CAMILA' ? 'Camila' : 'CS']) : __('Not reviewed') }}">
                 <x-lucide-check class="h-3 w-3" aria-hidden="true" />@if($row->reviewStatus){{ $row->reviewStatus === 'CAMILA' ? 'Camila' : 'CS' }}@endif
             </button>

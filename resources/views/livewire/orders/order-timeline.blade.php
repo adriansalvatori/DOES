@@ -79,7 +79,7 @@
                                                         }
                                                     @endphp
                                                     <div class="flex items-center gap-1.5 pt-0.5 text-ink-2 font-medium">
-                                                        <x-lucide-calendar class="w-3 h-3 text-ok shrink-0" />
+                                                        <x-lucide-calendar class="w-3 h-3 text-ok-ink shrink-0" />
                                                         <span>{{ __('Agreed delivery:') }} <strong class="text-ink font-semibold">{{ $promisedDate ?? $event->new_value }}</strong></span>
                                                     </div>
                                                 @endif
@@ -151,8 +151,8 @@
                                                     <div class="mt-1 pl-2.5 border-l-2 {{ str_contains(strtoupper((string) $event->event_type), 'HOLD') || str_contains(strtoupper((string) $event->event_type), 'BLOCK') ? 'border-warn/30 bg-warn-soft' : 'border-line-strong bg-sunken' }} rounded-r-md py-1 px-2 text-xs text-ink-2 space-y-1">
                                                         <p class="leading-relaxed select-text">{{ $eventText }}</p>
                                                         @if(isset($event->metadata['blocked_duration']))
-                                                            <span class="inline-flex items-center gap-1 text-meta text-ok bg-ok-soft px-1.5 py-0.5 rounded border border-ok/30 font-medium">
-                                                                <x-lucide-clock class="w-3 h-3 text-ok shrink-0" />
+                                                            <span class="inline-flex items-center gap-1 text-meta text-ok-ink bg-ok-soft px-1.5 py-0.5 rounded border border-ok/30 font-medium">
+                                                                <x-lucide-clock class="w-3 h-3 text-ok-ink shrink-0" />
                                                                 {{ __('Blocked for :duration', ['duration' => $event->metadata['blocked_duration']]) }}
                                                             </span>
                                                         @endif
@@ -166,10 +166,10 @@
                                                     && (!empty($event->metadata['approval_type']) || !empty($event->metadata['approval_type_label']) || !empty($event->metadata['approval_note']) || !empty($event->metadata['approval_image']) || !empty($event->metadata['new_due_date']));
                                             @endphp
                                             @if($hasApprovalDetails)
-                                                <div class="mt-1.5 p-2.5 rounded-control bg-ok-soft border border-ok/30 text-xs text-ok space-y-1.5 ">
+                                                <div class="mt-1.5 p-2.5 rounded-control bg-ok-soft border border-ok/30 text-xs text-ok-ink space-y-1.5 ">
                                                     <div class="flex items-center justify-between gap-2">
-                                                        <div class="flex items-center gap-1.5 font-semibold text-ok">
-                                                            <x-lucide-check-circle-2 class="w-3.5 h-3.5 text-ok shrink-0" />
+                                                        <div class="flex items-center gap-1.5 font-semibold text-ok-ink">
+                                                            <x-lucide-check-circle-2 class="w-3.5 h-3.5 text-ok-ink shrink-0" />
                                                             <span>{{ $event->metadata['approval_type_label'] ?? match($event->metadata['approval_type'] ?? '') {
                                                                 'camila' => __('Approved by Camila'),
                                                                 'manager', 'gabriela' => __('Approved by :name', ['name' => \App\Models\Setting::getManagerName()]),
@@ -178,7 +178,7 @@
                                                         </div>
                                                         @if(!empty($event->metadata['new_due_date']))
                                                             <div class="flex items-center gap-1.5 flex-wrap">
-                                                                <span class="px-2 py-0.5 rounded-full text-meta font-mono font-semibold bg-ok-soft text-ok border border-ok/30">
+                                                                <span class="px-2 py-0.5 rounded-full text-meta font-mono font-semibold bg-ok-soft text-ok-ink border border-ok/30">
                                                                     {{ __('SLA:') }} {{ $event->metadata['new_due_date'] }}
                                                                 </span>
                                                                 @if(!empty($event->metadata['is_urgente']) || (!empty($event->metadata['sla_reason']) && str_contains(strtolower($event->metadata['sla_reason']), 'urgent')) || (!empty($event->metadata['sla_message']) && str_contains(strtolower($event->metadata['sla_message']), 'urgent')))
@@ -201,14 +201,14 @@
                                                             <button 
                                                                 type="button" 
                                                                 wire:click="$parent.previewMedia('{{ $event->metadata['approval_image'] }}', '{{ __('Approval Proof') }}', 'image')" 
-                                                                class="inline-flex items-center gap-2 p-1 rounded-control bg-surface border border-ok/30 hover:border-ok/30 text-ok transition cursor-pointer group ">
+                                                                class="inline-flex items-center gap-2 p-1 rounded-control bg-surface border border-ok/30 hover:border-ok/30 text-ok-ink transition cursor-pointer group ">
                                                                 <div x-data="{ imgError: false }" class="shrink-0">
                                                                     <img src="{{ $event->metadata['approval_image'] }}" x-show="!imgError" x-on:error="imgError = true" alt="{{ __('Proof') }}" class="w-8 h-8 object-cover rounded border border-line">
                                                                     <div x-show="imgError" x-cloak class="w-8 h-8 rounded border border-line bg-sunken flex items-center justify-center text-ink-3">
                                                                         <x-lucide-file-text class="w-4 h-4" />
                                                                     </div>
                                                                 </div>
-                                                                <span class="font-medium text-meta group-hover:underline text-ok pr-1.5">{{ __('View attached proof') }}</span>
+                                                                <span class="font-medium text-meta group-hover:underline text-ok-ink pr-1.5">{{ __('View attached proof') }}</span>
                                                             </button>
                                                         </div>
                                                     @endif
@@ -234,10 +234,10 @@
                                                     <x-lucide-flag class="w-1.5 h-1.5 text-white stroke-[2.5]" />
                                                 @endif
                                             </span>
-                                            <h5 class="text-xs leading-5 font-semibold {{ $order->isOverdue() ? 'text-danger' : 'text-ok' }}">
+                                            <h5 class="text-xs leading-5 font-semibold {{ $order->isOverdue() ? 'text-danger' : 'text-ok-ink' }}">
                                                 {{ __('Delivery Target') }} {{ $order->isOverdue() ? '(' . __('Past due') . ')' : '(' . __('On track') . ')' }}
                                             </h5>
-                                            <span class="text-meta font-mono font-semibold {{ $order->isOverdue() ? 'text-danger' : 'text-ok' }}">
+                                            <span class="text-meta font-mono font-semibold {{ $order->isOverdue() ? 'text-danger' : 'text-ok-ink' }}">
                                                 {{ $order->current_due_date->translatedFormat('d M, g:i A') }}
                                             </span>
                                         </div>
@@ -254,12 +254,12 @@
                                 </div>
 
                                 @if($order->current_due_date)
-                                    <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-control border text-meta font-semibold  {{ $order->isOverdue() ? 'bg-danger-soft text-danger border-danger/30' : 'bg-ok-soft text-ok border-ok/30' }}">
+                                    <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-control border text-meta font-semibold  {{ $order->isOverdue() ? 'bg-danger-soft text-danger border-danger/30' : 'bg-ok-soft text-ok-ink border-ok/30' }}">
                                         @if($order->isOverdue())
                                             <x-lucide-alert-triangle class="w-3.5 h-3.5 text-danger shrink-0" />
                                             <span>{{ __('SLA Overdue') }}</span>
                                         @else
-                                            <x-lucide-check-circle-2 class="w-3.5 h-3.5 text-ok shrink-0" />
+                                            <x-lucide-check-circle-2 class="w-3.5 h-3.5 text-ok-ink shrink-0" />
                                             <span>{{ __('Near deadline') }}</span>
                                         @endif
                                     </div>

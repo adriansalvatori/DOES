@@ -49,7 +49,7 @@
 @php
     $confirmClasses = match ($tone) {
         'danger' => 'bg-danger text-white hover:opacity-90',
-        'ok' => 'bg-ok text-white hover:opacity-90',
+        'ok' => 'bg-ok-ink text-white hover:opacity-90',
         default => 'bg-ink text-white hover:bg-ink-2',
     };
     $errorKey ??= $reasonModel;

@@ -11,7 +11,7 @@
     $health = \App\Application\Delivery\Data\PromiseHealth::for($workOrder?->promised_date, ! $done, now());
 @endphp
 <li wire:key="task-{{ $task->id }}-{{ $done ? 'd' : 'o' }}" @class(['flex min-w-0 items-start gap-2.5 px-3 py-2 hover:bg-sunken', 'bg-canvas' => $done])>
-    <input type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-line-strong disabled:cursor-default" @checked($done) @disabled($readOnly)
+    <input type="checkbox" class="ui-check mt-0.5 h-4 w-4" @checked($done) @disabled($readOnly)
            wire:click="toggleTask({{ $task->id }})" aria-label="{{ __('Done') }}: {{ $task->title }}">
     {{-- A div, not a button: the WO tag inside is a button of its own (click to copy). --}}
     <div role="button" tabindex="0" class="min-w-0 flex-1 cursor-pointer text-left"

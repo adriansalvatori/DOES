@@ -14,7 +14,7 @@
         'danger' => 'bg-danger-soft text-danger',
         'warn' => 'bg-warn-soft text-warn',
         'info' => 'bg-info-soft text-info',
-        'ok' => 'bg-ok-soft text-ok',
+        'ok' => 'bg-ok-soft text-ok-ink',
         default => 'bg-sunken text-ink-2',
     };
 @endphp
