@@ -1,7 +1,8 @@
 {{--
     Progress beside Plan week for one designer (not shown for Everyone): today, the week against the plan, how much was
     kept on its day, carry-over, promises at risk, a day strip, and the week's tasks by type (tick them here too).
-    Variables: $progress (PlanWeekProgress), $scope (the designer's name), $alertCount.
+    Variables: $progress (PlanWeekProgress), $scope (the designer's name), $color (designer color, fill + stroke, or
+    null), $alertCount. The designer's color is an owner exception (2026-12-12) to "a person's hue only on the avatar".
 --}}
 @php
     $todayStats = $progress['today'];
@@ -9,8 +10,32 @@
     $onTime = $progress['onTime'];
     $headline = $todayStats ?? ['total' => $week['total'], 'done' => $week['done'], 'points' => $week['points'], 'pointsDone' => $week['pointsDone']];
     $percent = $headline['total'] > 0 ? (int) round($headline['done'] / $headline['total'] * 100) : 0;
-    $maxDay = max(1, collect($progress['days'])->max('total'));
     $viewer = auth()->user();
+
+    // The designer's identity color: deep shade for lines and bars, the color as set for soft areas.
+    $stroke = $color['stroke'] ?? 'var(--color-ink-2)';
+    $fill = $color['fill'] ?? 'var(--color-line-strong)';
+
+    // Running totals by day, in a 100 × 60 chart space; points sit in the middle of each day's column.
+    $days = $progress['days'];
+    $dayCount = count($days);
+    $running = [];
+    $runningPlanned = 0;
+    $runningDone = 0;
+    foreach ($days as $day) {
+        $runningPlanned += $day['total'];
+        $runningDone += $day['done'];
+        $running[] = ['planned' => $runningPlanned, 'done' => $runningDone];
+    }
+    $reached = collect($days)->filter(fn (array $day): bool => $day['isPast'] || $day['isToday'])->keys()->last();
+    $yMax = max(1, $runningPlanned, $runningDone);
+    $chartX = fn (int $index): float => round(($index + 0.5) / $dayCount * 100, 2);
+    $chartY = fn (int $value): float => round(4 + 54 * (1 - $value / $yMax), 2);
+    $plannedPoints = collect($running)->map(fn (array $point, int $index): string => $chartX($index).','.$chartY($point['planned']))->implode(' ');
+    $doneSoFar = $reached === null ? [] : array_slice($running, 0, $reached + 1);
+    $donePoints = collect($doneSoFar)->map(fn (array $point, int $index): string => $chartX($index).','.$chartY($point['done']))->implode(' ');
+    $doneArea = $donePoints === '' ? '' : 'M'.$chartX(0).',60 L'.str_replace(' ', ' L', $donePoints).' L'.$chartX($reached).',60 Z';
+    $gradientId = 'plan-week-done-'.$this->getId();
     $weekFrom = $progress['days'][0]['date']->toDateString();
     $weekTo = end($progress['days'])['date']->toDateString();
     $shortDate = fn ($date): string => $date->toDateString() >= $weekFrom && $date->toDateString() <= $weekTo ? $date->translatedFormat('D j') : $date->translatedFormat('j M');
@@ -30,10 +55,10 @@
             <p class="pb-1 text-meta tabular-nums text-ink-2">{{ __(':done of :total done', ['done' => $headline['done'], 'total' => $headline['total']]) }}</p>
         </div>
         <div class="h-1.5 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-valuenow="{{ $percent }}" aria-valuemin="0" aria-valuemax="100">
-            <div class="h-full rounded-full bg-ok" style="width: {{ $percent }}%"></div>
+            <div class="h-full rounded-full" style="width: {{ $percent }}%; background: {{ $stroke }}"></div>
         </div>
         <div class="flex items-center gap-3 text-[11px] tabular-nums text-ink-3">
-            <span class="inline-flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-ok"></span>{{ __('Done') }} {{ $headline['done'] }}</span>
+            <span class="inline-flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full" style="background: {{ $stroke }}"></span>{{ __('Done') }} {{ $headline['done'] }}</span>
             <span class="inline-flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-line-strong"></span>{{ __('Pending') }} {{ $headline['total'] - $headline['done'] }}</span>
             <span class="ml-auto" title="{{ __('Story points done / planned') }}">{{ $headline['pointsDone'] }}/{{ $headline['points'] }} {{ __('pts') }}</span>
         </div>
@@ -63,22 +88,72 @@
         </div>
     </div>
 
-    <div class="border-b border-line px-3 py-2">
-        <div class="grid grid-cols-5 items-end gap-1.5">
-            @foreach($progress['days'] as $day)
-                @php $donePart = $day['total'] > 0 ? $day['done'] / $day['total'] * 100 : 0; @endphp
-                <div class="flex flex-col items-center gap-1" title="{{ ucfirst($day['date']->translatedFormat('l j')) }}: {{ __(':done of :total done', ['done' => $day['done'], 'total' => $day['total']]) }}">
-                    <div class="flex h-10 w-full items-end">
-                        <div @class(['relative w-full overflow-hidden rounded-sm', 'bg-sunken' => $day['total'] > 0]) style="height: {{ $day['total'] > 0 ? max(8, (int) round($day['total'] / $maxDay * 100)) : 0 }}%">
-                            <div @class(['absolute inset-x-0 bottom-0', 'bg-ok' => ! $day['isPast'] || $day['done'] === $day['total'], 'bg-ok/70' => $day['isPast'] && $day['done'] < $day['total']]) style="height: {{ $donePart }}%"></div>
-                        </div>
-                    </div>
-                    <span @class(['text-[10px] tabular-nums', 'font-bold text-ink' => $day['isToday'], 'text-ink-3' => ! $day['isToday']])>{{ $day['date']->translatedFormat('D j') }}</span>
+    {{-- Running totals by day: what was planned up to each day (dashed) against what got done (the designer's color). --}}
+    <figure class="border-b border-line px-3 pb-2 pt-2.5" x-data="{ hover: null }">
+        <figcaption class="flex items-center gap-3 text-[11px] text-ink-3">
+            <span class="mr-auto">{{ __('Running total by day') }}</span>
+            <span class="inline-flex items-center gap-1.5"><span class="h-0.5 w-3 rounded-full" style="background: {{ $stroke }}"></span>{{ __('Done') }} <span class="font-semibold tabular-nums text-ink">{{ $runningDone }}</span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 border-t-[1.5px] border-dashed border-ink-3"></span>{{ __('Planned') }} <span class="font-semibold tabular-nums text-ink">{{ $runningPlanned }}</span></span>
+        </figcaption>
+
+        <div class="relative mt-2 h-16" x-on:mouseleave="hover = null">
+            <svg viewBox="0 0 100 60" preserveAspectRatio="none" class="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+                <defs>
+                    <linearGradient id="{{ $gradientId }}" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="{{ $fill }}" stop-opacity="0.45" />
+                        <stop offset="100%" stop-color="{{ $fill }}" stop-opacity="0" />
+                    </linearGradient>
+                </defs>
+                <line x1="0" x2="100" y1="60" y2="60" stroke="var(--color-line)" stroke-width="1" vector-effect="non-scaling-stroke" />
+                <polyline points="{{ $plannedPoints }}" fill="none" stroke="var(--color-ink-3)" stroke-width="1.5" stroke-dasharray="4 3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity="0.7" />
+                @if($donePoints !== '')
+                    <path d="{{ $doneArea }}" fill="url(#{{ $gradientId }})" />
+                    <polyline points="{{ $donePoints }}" fill="none" stroke="{{ $stroke }}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+                @endif
+            </svg>
+
+            @if($reached !== null)
+                <span class="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface" style="left: {{ $chartX($reached) }}%; top: {{ $chartY($running[$reached]['done']) / 60 * 100 }}%; background: {{ $stroke }}"></span>
+            @endif
+
+            {{-- Hover: a crosshair and the day's numbers. --}}
+            @foreach($running as $index => $point)
+                @php $edge = $index === 0 ? 'translate-x-0' : ($index === $dayCount - 1 ? '-translate-x-full' : '-translate-x-1/2'); @endphp
+                <div x-show="hover === {{ $index }}" x-cloak class="pointer-events-none absolute inset-y-0 w-px bg-line-strong" style="left: {{ $chartX($index) }}%"></div>
+                <div x-show="hover === {{ $index }}" x-cloak class="pointer-events-none absolute z-10 -top-1 {{ $edge }} -translate-y-full whitespace-nowrap rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] shadow-sm" style="left: {{ $chartX($index) }}%">
+                    <p class="font-semibold text-ink">{{ ucfirst($days[$index]['date']->translatedFormat('l j')) }}</p>
+                    @if($reached !== null && $index <= $reached)
+                        <p class="flex items-center gap-1.5 text-ink-2"><span class="h-0.5 w-2.5 rounded-full" style="background: {{ $stroke }}"></span>{{ __('Done') }} <span class="ml-auto pl-3 font-semibold tabular-nums text-ink">{{ $point['done'] }}</span></p>
+                    @endif
+                    <p class="flex items-center gap-1.5 text-ink-2"><span class="w-2.5 border-t-[1.5px] border-dashed border-ink-3"></span>{{ __('Planned') }} <span class="ml-auto pl-3 font-semibold tabular-nums text-ink">{{ $point['planned'] }}</span></p>
+                    <p class="mt-0.5 text-ink-3">{{ __('That day: :done of :total', ['done' => $days[$index]['done'], 'total' => $days[$index]['total']]) }}</p>
                 </div>
             @endforeach
+            <div class="absolute inset-0 grid" style="grid-template-columns: repeat({{ $dayCount }}, minmax(0, 1fr))">
+                @foreach($running as $index => $point)
+                    <div x-on:mouseenter="hover = {{ $index }}"></div>
+                @endforeach
+            </div>
         </div>
+
+        <div class="mt-1 grid" style="grid-template-columns: repeat({{ $dayCount }}, minmax(0, 1fr))">
+            @foreach($days as $day)
+                <span @class(['text-center text-[10px] tabular-nums', 'font-bold text-ink' => $day['isToday'], 'text-ink-3' => ! $day['isToday']])>{{ $day['date']->translatedFormat('D j') }}</span>
+            @endforeach
+        </div>
+
+        <table class="sr-only">
+            <caption>{{ __('Running total by day') }}</caption>
+            <thead><tr><th scope="col">{{ __('Day') }}</th><th scope="col">{{ __('Done') }}</th><th scope="col">{{ __('Planned') }}</th></tr></thead>
+            <tbody>
+                @foreach($running as $index => $point)
+                    <tr><th scope="row">{{ ucfirst($days[$index]['date']->translatedFormat('l j')) }}</th><td>{{ $point['done'] }}</td><td>{{ $point['planned'] }}</td></tr>
+                @endforeach
+            </tbody>
+        </table>
+
         <p class="mt-2 flex items-center gap-1.5 text-[11px] text-ink-3"><span class="h-3 w-0.5 shrink-0 rounded-full bg-danger"></span>{{ __('Red edge: the card\'s day passed and it is not done.') }}</p>
-    </div>
+    </figure>
 
     <div class="py-1">
         <p class="ui-section-title px-3 pb-1 pt-1.5">{{ __('By type') }}</p>

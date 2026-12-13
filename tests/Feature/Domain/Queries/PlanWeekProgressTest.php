@@ -49,7 +49,7 @@ class PlanWeekProgressTest extends QueryTestCase
 
         $this->assertSame('2026-11-25', $progress['today']['date']->toDateString());
         $this->assertSame(['total' => 4, 'done' => 1, 'points' => 8, 'pointsDone' => 1], array_diff_key($progress['today'], ['date' => 0]), 'Today counts the carried task and the planned piece without tasks.');
-        $this->assertSame(['total' => 7, 'done' => 3, 'points' => 15, 'pointsDone' => 4], $progress['week']);
+        $this->assertSame(['total' => 8, 'done' => 3, 'points' => 15, 'pointsDone' => 4], $progress['week'], 'The week counts the planned piece without tasks, like its day.');
         $this->assertSame(['kept' => 2, 'due' => 5], $progress['onTime'], 'Done on or before its day counts; a late finish and open past work do not.');
         $this->assertSame(2, $progress['carried']);
         $this->assertSame(

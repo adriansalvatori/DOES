@@ -295,4 +295,26 @@ class ColorCodingSettingsTest extends TestCase
         $this->assertEquals('camila', $camilaSubtask->colorCodingKey());
         $this->assertStringContainsString('var(--cc-camila-bg-light)', $camilaSubtask->systemBadgeStyle());
     }
+
+    public function test_readable_shade_deepens_pastels_until_a_line_reads_on_white_and_keeps_colors_that_already_do(): void
+    {
+        $service = app(ColorCodingService::class);
+        $contrastOnWhite = function (string $hex): float {
+            $luminance = collect(str_split(ltrim($hex, '#'), 2))
+                ->map(fn (string $pair): float => ($value = hexdec($pair) / 255) <= 0.03928 ? $value / 12.92 : (($value + 0.055) / 1.055) ** 2.4)
+                ->pipe(fn ($channels): float => 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2]);
+
+            return 1.05 / ($luminance + 0.05);
+        };
+
+        foreach (['#F3A8FF', '#5FE9B5', '#52EAFD', '#FFF'] as $pastel) {
+            $deep = $service->readableOn($pastel);
+            $this->assertGreaterThanOrEqual(3.0, $contrastOnWhite($deep), "{$pastel} → {$deep}");
+            $this->assertLessThan(3.3, $contrastOnWhite($deep), "{$pastel} is darkened only as far as needed.");
+        }
+
+        $this->assertSame('#D95EED', $service->readableOn('#F3A8FF'), 'Same hue, deeper.');
+        $this->assertSame('#6366F1', $service->readableOn('#6366f1'));
+        $this->assertSame('#3B82F6', $service->readableOn('not a color'));
+    }
 }

@@ -252,6 +252,113 @@ class ColorCodingService
     }
 
     /**
+     * The same hue, darkened just enough to read as a thin line or bar on the surface (WCAG non-text contrast,
+     * 3:1 by default). Pastel identity colors such as #F3A8FF come back as a deeper shade of themselves; colors that
+     * already read are returned unchanged. Saturation is capped so the result stays calm.
+     */
+    public function readableOn(string $hex, string $surface = '#ffffff', float $minimumContrast = 3.0): string
+    {
+        $rgb = $this->hexToRgb($hex) ?? [59, 130, 246];
+        $surfaceLuminance = $this->luminance($this->hexToRgb($surface) ?? [255, 255, 255]);
+        $contrast = fn (array $color): float => (max($this->luminance($color), $surfaceLuminance) + 0.05) / (min($this->luminance($color), $surfaceLuminance) + 0.05);
+
+        if ($contrast($rgb) >= $minimumContrast) {
+            return sprintf('#%02X%02X%02X', ...$rgb);
+        }
+
+        [$hue, $saturation, $lightness] = $this->rgbToHsl($rgb);
+        $saturation = min($saturation, 0.8);
+
+        do {
+            $lightness = max(0.0, $lightness - 0.01);
+            $rgb = $this->hslToRgb($hue, $saturation, $lightness);
+        } while ($lightness > 0 && $contrast($rgb) < $minimumContrast);
+
+        return sprintf('#%02X%02X%02X', ...$rgb);
+    }
+
+    /**
+     * @return array{0: int, 1: int, 2: int}|null
+     */
+    private function hexToRgb(string $hex): ?array
+    {
+        $clean = ltrim(trim($hex), '#');
+        if (strlen($clean) === 3) {
+            $clean = $clean[0].$clean[0].$clean[1].$clean[1].$clean[2].$clean[2];
+        }
+
+        return preg_match('/^[0-9a-f]{6}$/i', $clean) ? array_map('hexdec', str_split($clean, 2)) : null;
+    }
+
+    /**
+     * @param  array{0: int, 1: int, 2: int}  $rgb
+     */
+    private function luminance(array $rgb): float
+    {
+        [$red, $green, $blue] = array_map(function (int $channel): float {
+            $value = $channel / 255;
+
+            return $value <= 0.03928 ? $value / 12.92 : (($value + 0.055) / 1.055) ** 2.4;
+        }, $rgb);
+
+        return 0.2126 * $red + 0.7152 * $green + 0.0722 * $blue;
+    }
+
+    /**
+     * @param  array{0: int, 1: int, 2: int}  $rgb
+     * @return array{0: float, 1: float, 2: float} hue 0–1, saturation 0–1, lightness 0–1
+     */
+    private function rgbToHsl(array $rgb): array
+    {
+        [$red, $green, $blue] = array_map(fn (int $channel): float => $channel / 255, $rgb);
+        $max = max($red, $green, $blue);
+        $min = min($red, $green, $blue);
+        $lightness = ($max + $min) / 2;
+
+        if ($max === $min) {
+            return [0.0, 0.0, $lightness];
+        }
+
+        $delta = $max - $min;
+        $saturation = $lightness > 0.5 ? $delta / (2 - $max - $min) : $delta / ($max + $min);
+        $hue = match ($max) {
+            $red => ($green - $blue) / $delta + ($green < $blue ? 6 : 0),
+            $green => ($blue - $red) / $delta + 2,
+            default => ($red - $green) / $delta + 4,
+        };
+
+        return [$hue / 6, $saturation, $lightness];
+    }
+
+    /**
+     * @return array{0: int, 1: int, 2: int}
+     */
+    private function hslToRgb(float $hue, float $saturation, float $lightness): array
+    {
+        if ($saturation === 0.0) {
+            $gray = (int) round($lightness * 255);
+
+            return [$gray, $gray, $gray];
+        }
+
+        $q = $lightness < 0.5 ? $lightness * (1 + $saturation) : $lightness + $saturation - $lightness * $saturation;
+        $p = 2 * $lightness - $q;
+        $channel = function (float $t) use ($p, $q): int {
+            $t = $t < 0 ? $t + 1 : ($t > 1 ? $t - 1 : $t);
+            $value = match (true) {
+                $t < 1 / 6 => $p + ($q - $p) * 6 * $t,
+                $t < 1 / 2 => $q,
+                $t < 2 / 3 => $p + ($q - $p) * (2 / 3 - $t) * 6,
+                default => $p,
+            };
+
+            return (int) round($value * 255);
+        };
+
+        return [$channel($hue + 1 / 3), $channel($hue), $channel($hue - 1 / 3)];
+    }
+
+    /**
      * Derive a harmonious, accessible color palette from any hex color.
      * Generates:
      * - Light background (subtle tint for pill/badge)

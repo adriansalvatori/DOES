@@ -11,6 +11,7 @@ use App\Domain\Delivery\Models\TaskTemplate;
 use App\Domain\Delivery\Models\WorkOrder;
 use App\Livewire\PlanWeek\PlanWeekPage;
 use App\Models\Client;
+use App\Models\Designer;
 use App\Models\User;
 use App\Services\NavigationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -290,6 +291,7 @@ class PlanWeekPageTest extends TestCase
         DB::table('task_templates')->delete();
         TaskTemplate::create(['name_en' => 'Send proof to client', 'name_es' => 'Enviar prueba al cliente', 'audience' => 'client']);
         $ana = User::factory()->designer()->create();
+        Designer::create(['user_id' => $ana->id, 'name' => $ana->name, 'slug' => 'ana', 'hex_color' => '#F3A8FF', 'active' => true]);
         $piece = $this->ready(['assignee_id' => $ana->id], status: DeliverableStatus::IN_DESIGN);
         $this->task($piece, '2026-11-25', ['title' => 'Enviar prueba al cliente: logo']);
         $this->task($piece, '2026-11-25', ['title' => 'Draw logo', 'status' => 'done', 'completed_at' => '2026-11-25 08:00:00']);
@@ -309,6 +311,9 @@ class PlanWeekPageTest extends TestCase
                 ->assertSee(__(':done of :total completed', ['done' => 0, 'total' => 1]))
                 ->assertSee(__("Today's progress"))
                 ->assertSee($ana->name)
+                ->assertSee(__('Running total by day'))
+                ->assertSeeHtml('stop-color="#F3A8FF"')
+                ->assertSeeHtml('stroke="#D95EED"')
                 ->assertSee(__(':done of :total done', ['done' => 1, 'total' => 2]))
                 ->assertSee(__('By type'))
                 ->assertSee($locale === 'es' ? 'Enviar prueba al cliente' : 'Send proof to client')

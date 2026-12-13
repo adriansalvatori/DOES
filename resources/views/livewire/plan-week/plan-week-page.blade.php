@@ -154,6 +154,7 @@
                 @include('livewire.plan-week.partials.progress', [
                     'progress' => $this->progress,
                     'scope' => collect($this->people)->firstWhere('id', (int) $designerFilter)?->name,
+                    'color' => $this->designerColor,
                     'alertCount' => count($this->alerts),
                 ])
             </aside>

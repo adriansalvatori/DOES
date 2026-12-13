@@ -19,7 +19,9 @@ use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\Task;
 use App\Domain\Delivery\Models\TaskTemplate;
 use App\Domain\Delivery\Support\Roles;
+use App\Models\Designer;
 use App\Models\User;
+use App\Services\ColorCodingService;
 use App\Support\TitleCase;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -218,6 +220,24 @@ class PlanWeekPage extends Component
     public function progress(): array
     {
         return app(PlanWeekProgress::class)->for($this->plan, $this->rows);
+    }
+
+    /**
+     * The shown designer's identity color for the progress panel: `fill` as set in Settings (areas), `stroke` the
+     * same hue deep enough to read as a thin line or bar. Null when no designer is picked or none is set.
+     *
+     * @return array{fill: string, stroke: string}|null
+     */
+    #[Computed]
+    public function designerColor(): ?array
+    {
+        if ($this->designerFilter === '') {
+            return null;
+        }
+
+        $hex = Designer::query()->where('user_id', (int) $this->designerFilter)->value('hex_color');
+
+        return filled($hex) ? ['fill' => $hex, 'stroke' => app(ColorCodingService::class)->readableOn($hex)] : null;
     }
 
     /**

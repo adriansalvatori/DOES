@@ -35,6 +35,7 @@ class PlanWeekProgress
         $todayKey = CarbonImmutable::instance($now ?? now())->toDateString();
         $days = [];
         $weekTasks = collect();
+        $weekBare = 0;
         $todayStats = null;
 
         foreach ($plan->days as $day) {
@@ -45,6 +46,7 @@ class PlanWeekProgress
 
             $days[] = ['date' => $day, 'total' => $tasks->count() + $bare, 'done' => $done->count(), 'isToday' => $key === $todayKey, 'isPast' => $key < $todayKey];
             $weekTasks = $weekTasks->merge($tasks);
+            $weekBare += $bare;
 
             if ($key === $todayKey) {
                 $todayStats = [
@@ -62,8 +64,9 @@ class PlanWeekProgress
 
         return [
             'today' => $todayStats,
+            // Like each day, the week counts planned pieces that have no tasks yet; they are never done.
             'week' => [
-                'total' => $weekTasks->count(),
+                'total' => $weekTasks->count() + $weekBare,
                 'done' => $finished->count(),
                 'points' => (int) $weekTasks->sum('points'),
                 'pointsDone' => (int) $finished->sum('points'),
