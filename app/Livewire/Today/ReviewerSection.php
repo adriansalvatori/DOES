@@ -11,8 +11,10 @@ use App\Domain\Delivery\Exceptions\WorkflowException;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\Phase;
 use App\Domain\Delivery\Models\WorkOrder;
+use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -26,9 +28,18 @@ class ReviewerSection extends Component
 
     public string $changesNote = '';
 
-    public function mount(): void
+    /** Whose queue this is: the viewer, or the reviewer being previewed. */
+    #[Locked]
+    public ?int $reviewerId = null;
+
+    #[Locked]
+    public bool $readOnly = false;
+
+    public function mount(?int $reviewerId = null, bool $readOnly = false): void
     {
-        abort_unless(auth()->user()?->is_reviewer, 403);
+        abort_unless(auth()->user()?->is_reviewer || TodayPage::isPreviewer(auth()->user()), 403);
+        $this->reviewerId = $reviewerId ?? auth()->id();
+        $this->readOnly = $readOnly || $this->reviewerId !== auth()->id();
     }
 
     /**
@@ -37,11 +48,12 @@ class ReviewerSection extends Component
     #[Computed]
     public function groups(): array
     {
-        return app(TodayQuery::class)->forReviewer(auth()->user());
+        return app(TodayQuery::class)->forReviewer(User::query()->findOrFail($this->reviewerId));
     }
 
     public function approve(int $deliverableId): void
     {
+        abort_if($this->readOnly, 403);
         $deliverable = Deliverable::query()->findOrFail($deliverableId);
 
         $this->attempt(fn () => app(ApproveByReviewer::class)($deliverable, null, auth()->user()));
@@ -49,6 +61,7 @@ class ReviewerSection extends Component
 
     public function startRequestChanges(int $deliverableId): void
     {
+        abort_if($this->readOnly, 403);
         $this->changesFor = $deliverableId;
         $this->changesNote = '';
         $this->resetValidation();
@@ -62,6 +75,7 @@ class ReviewerSection extends Component
 
     public function requestChanges(): void
     {
+        abort_if($this->readOnly, 403);
         $this->validate(['changesNote' => ['required', 'string', 'max:2000']], attributes: ['changesNote' => __('note')]);
         $deliverable = Deliverable::query()->findOrFail($this->changesFor);
 
@@ -73,6 +87,7 @@ class ReviewerSection extends Component
 
     public function sendBatch(int $workOrderId, ?int $phaseId = null): void
     {
+        abort_if($this->readOnly, 403);
         $batch = $phaseId !== null
             ? Phase::query()->where('work_order_id', $workOrderId)->findOrFail($phaseId)
             : WorkOrder::query()->findOrFail($workOrderId);

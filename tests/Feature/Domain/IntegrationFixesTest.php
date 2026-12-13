@@ -17,7 +17,7 @@ use App\Domain\Delivery\Models\WorkflowLabel;
 use App\Livewire\Board\BoardPage;
 use App\Livewire\Board\Column;
 use App\Livewire\PlanWeek\PlanWeekPage;
-use App\Livewire\Today\DesignerSection;
+use App\Livewire\Today\DesignerDashboard;
 use App\Livewire\WorkOrders\WorkOrderShow;
 use App\Models\Setting;
 use Illuminate\Support\Facades\DB;
@@ -128,9 +128,9 @@ class IntegrationFixesTest extends DeliveryTestCase
         $designer = $this->designer();
         $deliverable = $this->deliverable(DeliverableStatus::IN_DESIGN, ['assignee_id' => $designer->id, 'planned_for' => '2026-09-30']);
 
-        $section = Livewire::actingAs($designer)->test(DesignerSection::class, ['designerId' => $designer->id])->assertSee($deliverable->task_name);
-        $deliverable->update(['planned_for' => null, 'due_target' => '2026-10-20']);
-        $section->dispatch('deliverable-changed', deliverableId: $deliverable->id)->assertDontSee($deliverable->task_name);
+        $section = Livewire::actingAs($designer)->test(DesignerDashboard::class, ['personId' => $designer->id])->assertSee($deliverable->task_name);
+        $deliverable->update(['task_name' => 'Renamed today piece']);
+        $section->dispatch('deliverable-changed', deliverableId: $deliverable->id)->assertSee('Renamed today piece');
 
         $manager = $this->manager();
         $plan = Livewire::actingAs($manager)->test(PlanWeekPage::class)->assertDontSee('Fresh backlog card');

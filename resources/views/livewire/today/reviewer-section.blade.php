@@ -22,8 +22,10 @@
                 @if($group->phase)<x-ui.tag>{{ $group->phase->name }}</x-ui.tag>@endif
                 <span class="flex-1"></span>
                 <span class="text-meta tabular-nums text-ink-3">{{ __(':approved / :total approved', ['approved' => $readiness->approved, 'total' => $readiness->total]) }}</span>
-                <button type="button" wire:click="sendBatch({{ $workOrder->id }}, {{ $group->phase?->id ?? 'null' }})" wire:loading.attr="disabled"
-                    class="ui-btn ui-btn-primary ui-btn-sm" @disabled(! $readiness->ready)>{{ __('Send to client') }}</button>
+                @unless($readOnly)
+                    <button type="button" wire:click="sendBatch({{ $workOrder->id }}, {{ $group->phase?->id ?? 'null' }})" wire:loading.attr="disabled"
+                        class="ui-btn ui-btn-primary ui-btn-sm" @disabled(! $readiness->ready)>{{ __('Send to client') }}</button>
+                @endunless
             </div>
             <ul class="divide-y divide-line">
                 @foreach($group->deliverables->filter(fn ($each) => $each->status === \App\Domain\Delivery\Enums\DeliverableStatus::INTERNAL_REVIEW) as $deliverable)
@@ -39,7 +41,7 @@
                                 <x-ui.tag tone="warn">{{ $deliverable->openBlock ? __('Blocked') : __('On hold') }}</x-ui.tag>
                             @elseif($approved)
                                 <x-ui.tag tone="ok" icon="lucide-check">{{ __('Approved') }}</x-ui.tag>
-                            @else
+                            @elseif(! $readOnly)
                                 <button type="button" wire:click="startRequestChanges({{ $deliverable->id }})" class="ui-btn ui-btn-secondary ui-btn-sm">{{ __('Request changes') }}</button>
                                 <button type="button" wire:click="approve({{ $deliverable->id }})" class="ui-btn ui-btn-primary ui-btn-sm">{{ __('Approve') }}</button>
                             @endif
