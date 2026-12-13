@@ -45,9 +45,14 @@ function registerPlanWeek() {
             this.remember('plan-week.progress', this.progressOpen);
         },
 
-        /** The work tray (managers only) on the left, the grid, and the progress sidebar on the right. */
+        /**
+         * The work tray (managers only) on the left, the grid, and the progress sidebar on the right: about a third of
+         * the screen, and only while one designer is shown.
+         */
         get gridColumns() {
-            return [this.$refs.tray && this.trayOpen ? '14rem' : null, 'minmax(0, 1fr)', this.progressOpen ? '18rem' : null].filter(Boolean).join(' ');
+            const progress = this.progressOpen && this.$wire.designerFilter !== '';
+
+            return [this.$refs.tray && this.trayOpen ? '14rem' : null, 'minmax(0, 1fr)', progress ? 'minmax(20rem, 33vw)' : null].filter(Boolean).join(' ');
         },
 
         destroy() {

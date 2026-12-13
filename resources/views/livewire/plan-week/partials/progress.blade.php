@@ -1,7 +1,7 @@
 {{--
-    Progress beside Plan week, for the people shown: today, the week against the plan, how much was kept on its day,
-    carry-over, promises at risk, a day strip, and the week's tasks by type (tick them here too).
-    Variables: $progress (PlanWeekProgress), $scope (person name or null for everyone), $alertCount.
+    Progress beside Plan week for one designer (not shown for Everyone): today, the week against the plan, how much was
+    kept on its day, carry-over, promises at risk, a day strip, and the week's tasks by type (tick them here too).
+    Variables: $progress (PlanWeekProgress), $scope (the designer's name), $alertCount.
 --}}
 @php
     $todayStats = $progress['today'];
@@ -11,7 +11,6 @@
     $percent = $headline['total'] > 0 ? (int) round($headline['done'] / $headline['total'] * 100) : 0;
     $maxDay = max(1, collect($progress['days'])->max('total'));
     $viewer = auth()->user();
-    $showPeople = $scope === null;
     $weekFrom = $progress['days'][0]['date']->toDateString();
     $weekTo = end($progress['days'])['date']->toDateString();
     $shortDate = fn ($date): string => $date->toDateString() >= $weekFrom && $date->toDateString() <= $weekTo ? $date->translatedFormat('D j') : $date->translatedFormat('j M');
@@ -19,7 +18,7 @@
 <div class="flex min-h-0 flex-col">
     <div class="flex items-start gap-2 border-b border-line px-3 py-2">
         <div class="min-w-0 flex-1">
-            <p class="text-[11px] text-ink-3">{{ $todayStats ? ucfirst($todayStats['date']->translatedFormat('l j')) : __('This week') }} · {{ $scope ?? __('Everyone') }}</p>
+            <p class="text-[11px] text-ink-3">{{ $todayStats ? ucfirst($todayStats['date']->translatedFormat('l j')) : __('This week') }} · {{ $scope }}</p>
             <h2 class="text-body font-semibold text-ink">{{ $todayStats ? __('Today\'s progress') : __('Week progress') }}</h2>
         </div>
         <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm ui-btn-icon" x-on:click="toggleProgress()" aria-label="{{ __('Hide') }}" title="{{ __('Hide') }}"><x-lucide-panel-right-close class="h-4 w-4" /></button>
@@ -119,12 +118,7 @@
                                 <p @class(['truncate text-meta font-medium', 'text-ink' => ! $done, 'ui-done' => $done]) title="{{ $task->title }}">{{ $client ?: $task->title }}</p>
                                 <p class="truncate text-[11px] text-ink-3" title="{{ $deliverable->task_name }}">{{ $deliverable->task_name }}</p>
                             </div>
-                            <span class="flex shrink-0 items-center gap-1 pt-0.5">
-                                @if($showPeople && ($task->assignee ?? $deliverable->assignee))
-                                    <x-ui.person :person="$task->assignee ?? $deliverable->assignee" size="sm" />
-                                @endif
-                                <span @class(['text-[11px] tabular-nums', 'font-semibold text-danger' => $late, 'text-ink-3' => ! $late])>{{ $shortDate($task->scheduled_date) }}</span>
-                            </span>
+                            <span @class(['shrink-0 pt-0.5 text-[11px] tabular-nums', 'font-semibold text-danger' => $late, 'text-ink-3' => ! $late])>{{ $shortDate($task->scheduled_date) }}</span>
                         </li>
                     @endforeach
                 </ul>

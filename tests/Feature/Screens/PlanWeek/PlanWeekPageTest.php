@@ -298,11 +298,17 @@ class PlanWeekPageTest extends TestCase
 
         foreach (['en', 'es'] as $locale) {
             app()->setLocale($locale);
+            session()->forget('plan-week.designer');
 
             Livewire::actingAs($admin)->test(PlanWeekPage::class)
+                ->assertSet('designerFilter', '')
                 ->assertSee(__(':done of :total completed', ['done' => 1, 'total' => 2]))
+                ->assertDontSee(__("Today's progress"), 'Everyone has no progress panel.')
+                ->assertDontSee(__('By type'))
+                ->set('designerFilter', (string) $ana->id)
                 ->assertSee(__(':done of :total completed', ['done' => 0, 'total' => 1]))
                 ->assertSee(__("Today's progress"))
+                ->assertSee($ana->name)
                 ->assertSee(__(':done of :total done', ['done' => 1, 'total' => 2]))
                 ->assertSee(__('By type'))
                 ->assertSee($locale === 'es' ? 'Enviar prueba al cliente' : 'Send proof to client')
@@ -322,7 +328,7 @@ class PlanWeekPageTest extends TestCase
             app()->setLocale($locale);
             $html = Livewire::actingAs($admin)->test(PlanWeekPage::class)->set('layout', 'people')->set('sort', 'priority')->html();
             if ($locale === 'es') {
-                $this->assertStringContainsString('lun. 23', $html);
+                $this->assertStringContainsString('23 de noviembre', $html);
             }
         }
 

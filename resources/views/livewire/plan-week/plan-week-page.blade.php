@@ -73,9 +73,11 @@
                 <option value="manual">{{ __('Manual order') }}</option>
                 <option value="priority">{{ __('By priority') }}</option>
             </select>
-            <button type="button" class="ui-btn ui-btn-sm" x-on:click="toggleProgress()" x-bind:class="progressOpen ? 'ui-btn-secondary' : 'ui-btn-ghost'" x-bind:aria-pressed="progressOpen">
-                <x-lucide-gauge class="w-4 h-4" aria-hidden="true" /> {{ __('Progress') }}
-            </button>
+            @if($designerFilter !== '')
+                <button type="button" class="ui-btn ui-btn-sm" x-on:click="toggleProgress()" x-bind:class="progressOpen ? 'ui-btn-secondary' : 'ui-btn-ghost'" x-bind:aria-pressed="progressOpen">
+                    <x-lucide-gauge class="w-4 h-4" aria-hidden="true" /> {{ __('Progress') }}
+                </button>
+            @endif
             <div class="inline-flex items-center gap-0.5 rounded-control bg-sunken p-0.5" role="group" aria-label="{{ __('Layout') }}">
                 <button type="button" wire:click="$set('layout', 'days')" @class(['ui-btn ui-btn-sm ui-btn-icon', 'ui-btn-secondary' => ! $byPeople, 'ui-btn-ghost' => $byPeople]) title="{{ __('Days across') }}" aria-pressed="{{ $byPeople ? 'false' : 'true' }}"><x-lucide-rows-3 class="w-4 h-4" /></button>
                 <button type="button" wire:click="$set('layout', 'people')" @class(['ui-btn ui-btn-sm ui-btn-icon', 'ui-btn-secondary' => $byPeople, 'ui-btn-ghost' => ! $byPeople]) title="{{ __('Designers across') }}" aria-pressed="{{ $byPeople ? 'true' : 'false' }}"><x-lucide-columns-3 class="w-4 h-4" /></button>
@@ -146,13 +148,16 @@
             @endif
         </section>
 
-        <aside x-show="progressOpen" x-cloak class="ui-card min-h-0 overflow-y-auto custom-vertical-scrollbar" aria-label="{{ __('Progress') }}">
-            @include('livewire.plan-week.partials.progress', [
-                'progress' => $this->progress,
-                'scope' => $designerFilter !== '' ? collect($this->people)->firstWhere('id', (int) $designerFilter)?->name : null,
-                'alertCount' => count($this->alerts),
-            ])
-        </aside>
+        {{-- Progress is per designer: Everyone has no sidebar. --}}
+        @if($designerFilter !== '')
+            <aside x-show="progressOpen" x-cloak class="ui-card min-h-0 overflow-y-auto custom-vertical-scrollbar" aria-label="{{ __('Progress') }}">
+                @include('livewire.plan-week.partials.progress', [
+                    'progress' => $this->progress,
+                    'scope' => collect($this->people)->firstWhere('id', (int) $designerFilter)?->name,
+                    'alertCount' => count($this->alerts),
+                ])
+            </aside>
+        @endif
     </div>
 
     <datalist id="plan-week-templates">
