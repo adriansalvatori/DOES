@@ -78,8 +78,10 @@
 
     @php
         $hasChips = $card->flag_codes?->isNotEmpty() || $block || $hold || $card->due_target || $card->planned_for?->isToday() || $card->sample_of_id || ($card->active_samples_count ?? 0) > 0;
+        $commentCount = (int) ($card->comments_count ?? 0);
+        $attachmentCount = (int) ($card->attachments_count ?? 0);
     @endphp
-    @if($hasChips)
+    @if($hasChips || $commentCount > 0 || $attachmentCount > 0)
         <div class="flex flex-wrap items-center gap-1">
             @if($card->sample_of_id)
                 <x-ui.tag icon="package">{{ __('Production sample') }}</x-ui.tag>
@@ -101,6 +103,7 @@
             @if($card->planned_for?->isToday() && ! $isDone)
                 <x-ui.tag icon="calendar-check">{{ __('Planned today') }}</x-ui.tag>
             @endif
+            <x-ui.activity-counts class="ml-auto pl-1" :comments="$commentCount" :attachments="$attachmentCount" />
         </div>
     @endif
 

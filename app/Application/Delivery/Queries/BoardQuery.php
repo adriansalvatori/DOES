@@ -37,7 +37,7 @@ class BoardQuery
                 : $this->scoped($viewer, $filters)
                     ->inStatus($status)
                     ->with(['workOrder.client', 'workOrder.clientLocation', 'assignee', 'reviewer', 'openBlock', 'openHold', 'tasks' => fn ($tasks) => $tasks->orderBy('id')])
-                    ->withCount(['tasks', 'tasks as tasks_done_count' => fn (Builder $tasks) => $tasks->where('status', 'done'), 'samples as active_samples_count' => fn (Builder $samples) => $samples->active()])
+                    ->withCount(['comments', 'attachments', 'tasks', 'tasks as tasks_done_count' => fn (Builder $tasks) => $tasks->where('status', 'done'), 'samples as active_samples_count' => fn (Builder $samples) => $samples->active()])
                     ->when(
                         $status === DeliverableStatus::DONE,
                         fn (Builder $query) => $query->orderByDesc('closed_at'),

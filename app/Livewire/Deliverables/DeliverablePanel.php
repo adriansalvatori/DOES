@@ -71,6 +71,12 @@ class DeliverablePanel extends Component
 {
     public const TABS = ['tasks', 'approval', 'comments', 'timeline'];
 
+    /** Newest attachments the panel loads; the rest stay in the Drive folder. */
+    public const FILES_SHOWN = 60;
+
+    /** Attachments previewed above the tabs before a "+N" tile points to Comments & files. */
+    public const FILES_IN_STRIP = 6;
+
     public const SHEETS = ['block', 'hold', 'close', 'resolve', 'reopen', 'trash', 'plan', 'receipt', 'reviewerChanges', 'clientChanges', 'sample'];
 
     public bool $isOpen = false;
@@ -223,7 +229,21 @@ class DeliverablePanel extends Component
     #[Computed]
     public function files(): Collection
     {
-        return Media::query()->where('order_id', $this->deliverableId)->latest('id')->limit(30)->get();
+        return Media::query()->where('order_id', $this->deliverableId)->latest('id')->limit(self::FILES_SHOWN)->get();
+    }
+
+    /**
+     * How many comments and attachments the deliverable has in all, for the tab label and the "showing N of M" note.
+     *
+     * @return array{comments: int, attachments: int}
+     */
+    #[Computed]
+    public function activityCounts(): array
+    {
+        return [
+            'comments' => OrderComment::query()->where('order_id', $this->deliverableId)->count(),
+            'attachments' => Media::query()->where('order_id', $this->deliverableId)->count(),
+        ];
     }
 
     /**
@@ -910,7 +930,7 @@ class DeliverablePanel extends Component
             return false;
         }
 
-        unset($this->deliverable, $this->tasks, $this->standingApprovals, $this->events, $this->comments, $this->files);
+        unset($this->deliverable, $this->tasks, $this->standingApprovals, $this->events, $this->comments, $this->files, $this->activityCounts);
 
         if ($success !== null) {
             $this->notify($success, 'ok');
@@ -953,6 +973,6 @@ class DeliverablePanel extends Component
             'measurementsConfirmed', 'estimateApproved', 'approvalNote', 'approvalEvidence', 'newComment',
         ]);
         $this->resetValidation();
-        unset($this->deliverable, $this->tasks, $this->standingApprovals, $this->events, $this->comments, $this->files);
+        unset($this->deliverable, $this->tasks, $this->standingApprovals, $this->events, $this->comments, $this->files, $this->activityCounts);
     }
 }

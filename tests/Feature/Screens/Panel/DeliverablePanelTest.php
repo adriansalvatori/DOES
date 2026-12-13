@@ -500,6 +500,87 @@ class DeliverablePanelTest extends TestCase
             ->assertDontSee('Older comments and attachments live on the Trello card.');
     }
 
+    public function test_comments_render_their_markdown_safely(): void
+    {
+        $deliverable = $this->deliverable();
+        OrderComment::factory()->create([
+            'order_id' => $deliverable->id,
+            'user_id' => null,
+            'author_name' => 'Camila',
+            'body' => "**Approved **by the client\n\n- [x] Logo\n- Colors\n\n[Proof](https://example.com/proof) <script>alert(1)</script>",
+        ]);
+
+        $this->panel($this->manager(), $deliverable)
+            ->call('showTab', 'comments')
+            ->assertSeeHtml('<strong>Approved</strong> by the client')
+            ->assertSeeHtml('<li>Colors</li>')
+            ->assertSeeHtml('<input checked="" disabled="" type="checkbox"> Logo')
+            ->assertSeeHtml('target="_blank" href="https://example.com/proof"')
+            ->assertSeeHtml('&lt;script&gt;alert(1)&lt;/script&gt;')
+            ->assertDontSeeHtml('<script>alert(1)</script>');
+    }
+
+    public function test_attachments_preview_above_the_tabs_and_in_the_files_grid(): void
+    {
+        $deliverable = $this->deliverable();
+        $photo = Media::factory()->create(['order_id' => $deliverable->id, 'name' => 'proof.jpg', 'mime_type' => 'image/jpeg']);
+        $pdf = Media::factory()->create(['order_id' => $deliverable->id, 'name' => 'quote.pdf', 'mime_type' => 'application/pdf']);
+        Media::factory()->link()->create(['order_id' => $deliverable->id, 'name' => 'Canva design', 'external_url' => 'https://canva.com/design/1']);
+        OrderComment::factory()->create(['order_id' => $deliverable->id, 'user_id' => null, 'author_name' => 'Camila', 'body' => 'Looks good']);
+
+        $panel = $this->panel($this->manager(), $deliverable)
+            ->assertSeeHtml('data-attachment-strip')
+            ->assertSeeHtml('data-media-tile="image"')
+            ->assertSeeHtml('data-media-tile="pdf"')
+            ->assertSeeHtml('data-media-tile="link"')
+            ->assertSeeHtml('src="/media/'.$photo->id.'/thumbnail?size=320"')
+            ->assertSeeHtml('href="https://canva.com/design/1"')
+            ->assertSeeHtml('data-comments-count="1"')
+            ->assertSeeHtml('data-attachments-count="3"')
+            ->assertSee('Preview proof.jpg');
+
+        $items = json_decode(html_entity_decode((string) str($panel->html())->match('/data-items="([^"]*)"/')), true);
+        $this->assertSame(['quote.pdf', 'proof.jpg'], array_column($items, 'name'), 'Links are not in the viewer; newest first.');
+        $this->assertSame(['pdf', 'image'], array_column($items, 'kind'));
+        $this->assertSame('/media/'.$pdf->id.'/file?download=1', $items[0]['download']);
+
+        $panel->call('showTab', 'comments')
+            ->assertDontSeeHtml('data-attachment-strip')
+            ->assertSeeHtml('data-file-grid')
+            ->assertSee('quote.pdf')
+            ->assertSee('Canva design');
+    }
+
+    public function test_the_strip_shows_five_attachments_and_a_more_tile_past_six(): void
+    {
+        $deliverable = $this->deliverable();
+        Media::factory()->count(8)->create(['order_id' => $deliverable->id]);
+
+        $html = $this->panel($this->manager(), $deliverable)->html();
+        $strip = (string) str($html)->after('data-attachment-strip')->before('data-media-viewer');
+
+        $this->assertSame(5, substr_count($strip, 'data-media-tile='));
+        $this->assertStringContainsString('+3', $strip);
+        $this->assertStringContainsString('See all 8 attachments', $strip);
+    }
+
+    public function test_the_files_grid_says_when_it_shows_only_the_newest(): void
+    {
+        $deliverable = $this->deliverable();
+        Media::factory()->count(DeliverablePanel::FILES_SHOWN + 2)->create(['order_id' => $deliverable->id]);
+
+        $this->panel($this->manager(), $deliverable)
+            ->call('showTab', 'comments')
+            ->assertSee('Showing the newest '.DeliverablePanel::FILES_SHOWN.' of '.(DeliverablePanel::FILES_SHOWN + 2).'.');
+    }
+
+    public function test_no_strip_or_counts_without_attachments_or_comments(): void
+    {
+        $this->panel($this->manager(), $this->deliverable())
+            ->assertDontSeeHtml('data-attachment-strip')
+            ->assertDontSeeHtml('data-activity-counts');
+    }
+
     public function test_the_timeline_is_translated_and_lists_the_most_recent_first(): void
     {
         $deliverable = $this->deliverable(DeliverableStatus::READY);

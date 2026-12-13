@@ -3616,5 +3616,14 @@
     "Who it is for": "Para quién es",
     "Work orders on this plan promised for a past day or within two working days": "Órdenes de este plan prometidas para un día pasado o en los próximos dos días hábiles",
     "pts": "pts",
-    "{1} 1 pending|[2,*] :count pending": "{1} 1 pendiente|[2,*] :count pendientes"
+    "{1} 1 pending|[2,*] :count pending": "{1} 1 pendiente|[2,*] :count pendientes",
+    "Preview :name": "Ver :name",
+    "Web link": "Enlace",
+    "Open in a new tab": "Abrir en otra pestaña",
+    "This file type opens outside the app.": "Este tipo de archivo se abre fuera de la app.",
+    "The preview could not be loaded.": "No se pudo cargar la vista previa.",
+    "See all :count attachments": "Ver los :count adjuntos",
+    "Showing the newest :shown of :total.": "Se muestran los :shown más recientes de :total.",
+    "{1} 1 comment|[2,*] :count comments": "{1} 1 comentario|[2,*] :count comentarios",
+    "{1} 1 attachment|[2,*] :count attachments": "{1} 1 adjunto|[2,*] :count adjuntos"
 }

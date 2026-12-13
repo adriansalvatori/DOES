@@ -256,6 +256,67 @@ body {
         @apply cursor-default opacity-60;
     }
 
+    /* A comment rendered from Markdown (App\Support\CommentMarkdown): body type, tight rhythm, quiet underlined links. */
+    .ui-markdown {
+        @apply text-body text-ink wrap-break-word;
+    }
+    .ui-markdown > * + * {
+        @apply mt-2;
+    }
+    .ui-markdown :where(ul) {
+        @apply list-disc pl-5;
+    }
+    .ui-markdown :where(ol) {
+        @apply list-decimal pl-5;
+    }
+    .ui-markdown :where(li + li, li > ul, li > ol) {
+        @apply mt-0.5;
+    }
+    .ui-markdown :where(li:has(> input[type='checkbox'])) {
+        @apply -ml-5 flex list-none items-start gap-1.5;
+    }
+    .ui-markdown :where(input[type='checkbox']) {
+        @apply mt-[3px] h-3.5 w-3.5 shrink-0 appearance-none rounded-[4px] border border-line-strong bg-surface;
+    }
+    .ui-markdown :where(input[type='checkbox']:checked) {
+        @apply border-ok bg-ok;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='M4 8.5l2.6 2.6L12 5.5'/%3e%3c/svg%3e");
+        background-size: 100% 100%;
+    }
+    .ui-markdown :where(a) {
+        @apply text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink;
+    }
+    .ui-markdown :where(strong) {
+        @apply font-semibold;
+    }
+    .ui-markdown :where(h1, h2, h3, h4, h5, h6) {
+        @apply text-body font-semibold;
+    }
+    .ui-markdown :where(code) {
+        @apply rounded-[4px] bg-sunken px-1 py-px font-mono text-meta;
+    }
+    .ui-markdown :where(pre) {
+        @apply overflow-x-auto rounded-control bg-sunken p-2;
+    }
+    .ui-markdown :where(pre code) {
+        @apply bg-transparent p-0;
+    }
+    .ui-markdown :where(blockquote) {
+        @apply border-l-2 border-line-strong pl-3 text-ink-2;
+    }
+    .ui-markdown :where(hr) {
+        @apply border-line;
+    }
+    .ui-markdown :where(img) {
+        @apply max-h-64 max-w-full rounded-control border border-line;
+    }
+    .ui-markdown :where(table) {
+        @apply w-full border-collapse text-meta;
+    }
+    .ui-markdown :where(th, td) {
+        @apply border border-line px-2 py-1 text-left;
+    }
+
     /* Dense grid for Excel-style screens (Overview): 28px rows, 12px text, cells that are always inputs. */
     .ui-grid {
         @apply w-max min-w-full border-separate border-spacing-0 text-meta text-ink;

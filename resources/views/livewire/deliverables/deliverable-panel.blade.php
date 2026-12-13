@@ -331,15 +331,46 @@
                 {{-- Fields --}}
                 @include('livewire.deliverables.partials.fields')
 
+                {{-- Attachments at a glance; Comments & files lists them all with names --}}
+                @php
+                    $activityCounts = $this->activityCounts;
+                    $stripFiles = $this->files->take(\App\Livewire\Deliverables\DeliverablePanel::FILES_IN_STRIP);
+                    $moreFiles = $activityCounts['attachments'] - $stripFiles->count();
+                    if ($moreFiles > 0) {
+                        $stripFiles = $stripFiles->take(\App\Livewire\Deliverables\DeliverablePanel::FILES_IN_STRIP - 1);
+                        $moreFiles++;
+                    }
+                @endphp
+                @if($tab !== 'comments' && $stripFiles->isNotEmpty())
+                    <section class="mt-5 px-5" aria-label="{{ __('Attachments') }}" data-attachment-strip>
+                        <h3 class="ui-section-title">{{ __('Attachments') }} <span class="font-normal text-ink-3 tabular-nums">{{ $activityCounts['attachments'] }}</span></h3>
+                        <div class="mt-2 grid grid-cols-6 gap-2">
+                            @foreach($stripFiles as $file)
+                                <x-media.tile :file="$file" wire:key="strip-file-{{ $file->id }}" />
+                            @endforeach
+                            @if($moreFiles > 0)
+                                <button type="button" wire:click="showTab('comments')" class="flex aspect-square items-center justify-center rounded-control border border-line bg-sunken text-body font-medium text-ink-2 tabular-nums transition hover:border-line-strong hover:text-ink"
+                                        aria-label="{{ __('See all :count attachments', ['count' => $activityCounts['attachments']]) }}">+{{ $moreFiles }}</button>
+                            @endif
+                        </div>
+                    </section>
+                @endif
+                <x-media.viewer :files="$this->files" />
+
                 {{-- Tabs --}}
                 <div class="mt-5 border-b border-line px-5">
                     <div class="flex gap-4" role="tablist">
                         @foreach(['tasks' => __('Tasks'), 'approval' => __('Approval'), 'comments' => __('Comments & files'), 'timeline' => __('Timeline')] as $key => $label)
                             <button type="button" role="tab" wire:click="showTab('{{ $key }}')" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" @class([
-                                '-mb-px border-b-2 pb-2 text-body font-medium',
+                                '-mb-px inline-flex items-center gap-1.5 border-b-2 pb-2 text-body font-medium',
                                 'border-ink text-ink' => $tab === $key,
                                 'border-transparent text-ink-3 hover:text-ink' => $tab !== $key,
-                            ])>{{ $label }}</button>
+                            ])>
+                                <span>{{ $label }}</span>
+                                @if($key === 'comments')
+                                    <x-ui.activity-counts :comments="$activityCounts['comments']" :attachments="$activityCounts['attachments']" />
+                                @endif
+                            </button>
                         @endforeach
                     </div>
                 </div>

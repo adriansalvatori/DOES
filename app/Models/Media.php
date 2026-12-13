@@ -95,6 +95,30 @@ class Media extends Model
         return str_starts_with((string) $this->mime_type, 'video/');
     }
 
+    /**
+     * How the file viewer shows it: image, pdf and video open inline, link leaves the app, other has no inline view.
+     * Only images every browser draws count as image; a HEIC or TIFF still gets Drive's thumbnail as "other".
+     */
+    public function previewKind(): string
+    {
+        if ($this->isLink()) {
+            return 'link';
+        }
+
+        $mime = strtolower((string) $this->mime_type);
+        $extension = strtolower(pathinfo($this->name, PATHINFO_EXTENSION));
+
+        return match (true) {
+            in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/svg+xml'], true),
+            $mime === '' && in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp', 'svg'], true) => 'image',
+            $mime === 'application/pdf',
+            $mime === '' && $extension === 'pdf' => 'pdf',
+            in_array($mime, ['video/mp4', 'video/webm', 'video/quicktime'], true),
+            $mime === '' && in_array($extension, ['mp4', 'webm', 'mov'], true) => 'video',
+            default => 'other',
+        };
+    }
+
     public function getDriveWebUrlAttribute(): ?string
     {
         return $this->drive_file_id ? "https://drive.google.com/file/d/{$this->drive_file_id}/view" : null;

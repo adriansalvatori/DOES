@@ -21,11 +21,14 @@
                     <span class="font-medium text-ink-2">{{ $comment->display_author_name }}</span>
                     <span>{{ $comment->created_at?->translatedFormat('j M Y, H:i') }}</span>
                 </div>
-                <p class="mt-1 whitespace-pre-line text-body text-ink">{{ \Illuminate\Support\Str::limit($comment->body, 1200) }}</p>
+                <div class="ui-markdown mt-1" data-comment-body>{{ \App\Support\CommentMarkdown::toHtml($comment->body) }}</div>
             </article>
         @empty
             <p class="mt-1 text-body text-ink-3">{{ __('No comments yet.') }}</p>
         @endforelse
+        @if($this->activityCounts['comments'] > $comments->count())
+            <p class="mt-2 text-meta text-ink-3">{{ __('Showing the newest :shown of :total.', ['shown' => $comments->count(), 'total' => $this->activityCounts['comments']]) }}</p>
+        @endif
     </section>
 
     <section aria-label="{{ __('Files') }}">
@@ -43,17 +46,18 @@
             <span x-text="uploading"></span> <span class="tabular-nums text-ink-3" x-text="progress + '%'"></span>
         </div>
         <p x-show="uploadError !== ''" x-cloak x-text="uploadError" class="mt-2 text-body text-danger" role="alert"></p>
-        @forelse($files as $file)
-            @php($fileUrl = $file->file_url)
-            <div wire:key="file-{{ $file->id }}" class="mt-2 flex items-center justify-between gap-3 rounded-card border border-line px-3 py-2 text-body">
-                <span class="min-w-0 truncate text-ink">{{ $file->name }}</span>
-                @if($fileUrl)
-                    <a href="{{ $fileUrl }}" target="_blank" rel="noopener" class="inline-flex shrink-0 items-center gap-0.5 text-ink-2 underline underline-offset-2">{{ __('Open') }} <x-lucide-arrow-up-right class="h-3.5 w-3.5" /></a>
-                @endif
-            </div>
-        @empty
+        @if($files->isEmpty())
             <p class="mt-1 text-body text-ink-3">{{ __('No files yet.') }}</p>
-        @endforelse
+        @else
+            <div class="mt-2 grid grid-cols-3 gap-3 sm:grid-cols-4" data-file-grid>
+                @foreach($files as $file)
+                    <x-media.tile :file="$file" caption wire:key="file-{{ $file->id }}" />
+                @endforeach
+            </div>
+            @if($this->activityCounts['attachments'] > $files->count())
+                <p class="mt-2 text-meta text-ink-3">{{ __('Showing the newest :shown of :total.', ['shown' => $files->count(), 'total' => $this->activityCounts['attachments']]) }}</p>
+            @endif
+        @endif
         @if($deliverable->files_url)
             <a href="{{ $deliverable->files_url }}" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-0.5 text-body text-ink-2 underline underline-offset-2">{{ __('Open files') }} <x-lucide-arrow-up-right class="h-3.5 w-3.5" /></a>
         @endif

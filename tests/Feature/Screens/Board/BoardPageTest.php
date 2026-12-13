@@ -17,6 +17,8 @@ use App\Livewire\Board\BoardPage;
 use App\Livewire\Board\Column;
 use App\Models\Client;
 use App\Models\ClientLocation;
+use App\Models\Media;
+use App\Models\OrderComment;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
@@ -78,6 +80,23 @@ class BoardPageTest extends DeliveryTestCase
             ->assertDontSee('Hidden banner')
             ->assertDontSee('Blocked ·')
             ->assertSee('Visible banner');
+    }
+
+    public function test_a_card_counts_its_comments_and_attachments(): void
+    {
+        $busy = $this->deliverable(DeliverableStatus::IN_DESIGN, ['task_name' => 'Busy banner']);
+        OrderComment::factory()->count(2)->create(['order_id' => $busy->id, 'user_id' => null, 'author_name' => 'Camila']);
+        Media::factory()->count(3)->create(['order_id' => $busy->id]);
+        Media::factory()->create(['order_id' => $busy->id])->delete();
+        $this->deliverable(DeliverableStatus::IN_DESIGN, ['task_name' => 'Quiet banner']);
+
+        $html = Livewire::actingAs($this->manager())->test(BoardPage::class)->html();
+
+        $this->assertStringContainsString('data-comments-count="2"', $html);
+        $this->assertStringContainsString('data-attachments-count="3"', $html, 'A deleted file is not counted.');
+        $this->assertStringContainsString('2 comments', $html);
+        $this->assertStringContainsString('3 attachments', $html);
+        $this->assertSame(1, substr_count($html, 'data-activity-counts'), 'A card with neither shows no counts.');
     }
 
     public function test_a_held_card_shows_its_hold_reason_and_planned_today_chip(): void

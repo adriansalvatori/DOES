@@ -7,6 +7,8 @@ use App\Domain\Delivery\Enums\CloseReason;
 use App\Domain\Delivery\Enums\DeliverableFlag;
 use App\Domain\Delivery\Enums\DeliverableStatus;
 use App\Domain\Delivery\Enums\Priority;
+use App\Models\Media;
+use App\Models\OrderComment;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Database\Factories\Domain\Delivery\Models\DeliverableFactory;
@@ -174,6 +176,19 @@ class Deliverable extends Model
     public function events(): HasMany
     {
         return $this->hasMany(DeliverableEvent::class, 'order_id');
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(OrderComment::class, 'order_id');
+    }
+
+    /**
+     * Files and links kept in Drive for this deliverable, Trello attachments included.
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(Media::class, 'order_id');
     }
 
     /**
