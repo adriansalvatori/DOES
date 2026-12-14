@@ -38,7 +38,11 @@
                     <tbody class="divide-y divide-line">
                         @foreach($columns[$area->value] as $status)
                             <tr wire:key="status-{{ $status->value }}">
-                                <td class="py-2.5 px-4 font-medium text-ink whitespace-nowrap">{{ $status->label() }}</td>
+                                <td class="py-2 px-4 w-56">
+                                    <input wire:model="columnNames.{{ $status->value }}" type="text" maxlength="100"
+                                        class="ui-input font-medium text-ink" aria-label="{{ __('Column') }}: {{ $status->label() }}" />
+                                    @error('columnNames.'.$status->value) <p class="text-danger text-meta">{{ $message }}</p> @enderror
+                                </td>
                                 <td class="py-2.5 px-4">{{ $rules[$status->value] }}</td>
                                 <td class="py-2 px-4">
                                     <input wire:model="columnCaps.{{ $status->value }}" type="number" min="5"

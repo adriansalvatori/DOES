@@ -3,8 +3,10 @@
 namespace App\Livewire\Settings;
 
 use App\Application\Delivery\Queries\BoardLimits;
+use App\Application\Delivery\Queries\WorkflowLabels;
 use App\Domain\Delivery\Enums\Area;
 use App\Domain\Delivery\Enums\DeliverableStatus;
+use App\Domain\Delivery\Models\WorkflowLabel;
 use App\Models\Setting;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -24,19 +26,26 @@ class BoardSettings extends Component
     /** @var array<string, string> Optional cap per status code, empty means the default. */
     public array $columnCaps = [];
 
-    public function mount(BoardLimits $limits): void
+    /** @var array<string, string> Editable column names in the active locale. */
+    public array $columnNames = [];
+
+    public string $locale = 'en';
+
+    public function mount(BoardLimits $limits, WorkflowLabels $labels): void
     {
         $user = Auth::user();
         if (! $user || (! $user->isAdmin() && ! $user->isCoordinator())) {
             abort(403, __('You don\'t have permission to access this section.'));
         }
 
+        $this->locale = app()->getLocale();
         $this->defaultWipLimit = $limits->defaultWipLimit();
         $this->defaultColumnCap = $limits->defaultColumnCap();
 
         $overrides = $limits->columnCapOverrides();
         foreach (DeliverableStatus::cases() as $status) {
             $this->columnCaps[$status->value] = isset($overrides[$status->value]) ? (string) $overrides[$status->value] : '';
+            $this->columnNames[$status->value] = $labels->label('deliverable_status', $status->value, $this->locale);
         }
     }
 
@@ -46,17 +55,53 @@ class BoardSettings extends Component
             'defaultWipLimit' => ['required', 'integer', 'min:1', 'max:50'],
             'defaultColumnCap' => ['required', 'integer', 'min:5', 'max:200'],
             'columnCaps.*' => ['nullable', 'integer', 'min:5', 'max:200'],
+            'columnNames.*' => ['required', 'string', 'max:100'],
         ], [], [
             'defaultWipLimit' => __('Default WIP limit'),
             'defaultColumnCap' => __('Cards per column'),
             'columnCaps.*' => __('Column cap'),
+            'columnNames.*' => __('Column'),
         ]);
 
         Setting::set('default_wip_limit', $this->defaultWipLimit);
         Setting::set('board_column_cap', $this->defaultColumnCap);
         Setting::set('board_column_caps', json_encode(array_map('intval', array_filter($this->columnCaps, fn ($cap): bool => $cap !== '' && $cap !== null))));
 
+        $this->saveColumnNames();
+
         session()->flash('message', __('Board settings saved.'));
+    }
+
+    private function saveColumnNames(): void
+    {
+        $column = $this->locale === 'es' ? 'label_es' : 'label_en';
+        $existing = WorkflowLabel::query()
+            ->where('kind', 'deliverable_status')
+            ->get()
+            ->keyBy('code');
+
+        foreach (DeliverableStatus::cases() as $index => $status) {
+            $name = trim((string) ($this->columnNames[$status->value] ?? ''));
+            $this->columnNames[$status->value] = $name;
+
+            $row = $existing->get($status->value);
+            if ($row) {
+                if ($row->{$column} !== $name) {
+                    $row->update([$column => $name]);
+                }
+
+                continue;
+            }
+
+            WorkflowLabel::create([
+                'kind' => 'deliverable_status',
+                'code' => $status->value,
+                'label_en' => $column === 'label_en' ? $name : __('enums.deliverable_status.'.$status->value, [], 'en'),
+                'label_es' => $column === 'label_es' ? $name : __('enums.deliverable_status.'.$status->value, [], 'es'),
+                'active' => true,
+                'sort' => $index + 1,
+            ]);
+        }
     }
 
     /**

@@ -2,6 +2,8 @@
 
 namespace App\Domain\Delivery\Enums;
 
+use App\Application\Delivery\Queries\WorkflowLabels;
+
 enum DeliverableStatus: string
 {
     case INTAKE = 'intake';
@@ -19,7 +21,7 @@ enum DeliverableStatus: string
 
     public function label(): string
     {
-        return __('enums.deliverable_status.'.$this->value);
+        return app(WorkflowLabels::class)->label('deliverable_status', $this->value);
     }
 
     /**

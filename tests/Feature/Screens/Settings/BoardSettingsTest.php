@@ -4,6 +4,7 @@ namespace Tests\Feature\Screens\Settings;
 
 use App\Application\Delivery\Queries\BoardLimits;
 use App\Domain\Delivery\Enums\DeliverableStatus;
+use App\Domain\Delivery\Models\WorkflowLabel;
 use App\Livewire\Settings\BoardSettings;
 use App\Models\Setting;
 use App\Models\User;
@@ -102,5 +103,51 @@ class BoardSettingsTest extends TestCase
         DB::disableQueryLog();
 
         $this->assertLessThanOrEqual(10, $queries);
+    }
+
+    public function test_column_names_can_be_edited_in_the_selected_language_without_overwriting_the_other(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        app()->setLocale('es');
+        Livewire::test(BoardSettings::class)
+            ->assertSet('columnNames.intake', 'Entrada')
+            ->set('columnNames.intake', 'Por asignar')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Por asignar', DeliverableStatus::INTAKE->label());
+
+        app()->setLocale('en');
+        $this->assertSame('Intake', DeliverableStatus::INTAKE->label());
+
+        Livewire::test(BoardSettings::class)
+            ->assertSet('columnNames.intake', 'Intake')
+            ->set('columnNames.intake', 'Backlog')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Backlog', DeliverableStatus::INTAKE->label());
+
+        app()->setLocale('es');
+        $this->assertSame('Por asignar', DeliverableStatus::INTAKE->label());
+
+        $row = WorkflowLabel::query()
+            ->where('kind', 'deliverable_status')
+            ->where('code', 'intake')
+            ->firstOrFail();
+        $this->assertSame('Backlog', $row->label_en);
+        $this->assertSame('Por asignar', $row->label_es);
+    }
+
+    public function test_empty_or_overlong_column_names_are_refused(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        Livewire::test(BoardSettings::class)
+            ->set('columnNames.intake', '')
+            ->set('columnNames.ready', str_repeat('a', 101))
+            ->call('save')
+            ->assertHasErrors(['columnNames.intake', 'columnNames.ready']);
     }
 }
