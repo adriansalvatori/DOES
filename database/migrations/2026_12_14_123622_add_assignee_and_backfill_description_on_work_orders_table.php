@@ -9,9 +9,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('work_orders', function (Blueprint $table): void {
-            $table->foreignId('assignee_id')->nullable()->after('contact_id')->constrained('users')->nullOnDelete();
-        });
+        if (! Schema::hasColumn('work_orders', 'assignee_id')) {
+            Schema::table('work_orders', function (Blueprint $table): void {
+                $table->foreignId('assignee_id')->nullable()->after('contact_id')->constrained('users')->nullOnDelete();
+            });
+        }
 
         DB::table('work_orders')
             ->where(function ($query): void {
@@ -22,7 +24,7 @@ return new class extends Migration
             ->chunkById(200, function ($workOrders): void {
                 $ids = $workOrders->pluck('id')->all();
 
-                $deliverablesByOrder = DB::table('deliverables')
+                $deliverablesByOrder = DB::table('orders')
                     ->whereIn('work_order_id', $ids)
                     ->whereNull('deleted_at')
                     ->orderBy('id')
