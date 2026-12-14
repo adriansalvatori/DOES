@@ -173,13 +173,25 @@ class CreateWorkOrderModalTest extends TestCase
         $this->assertTrue($deliverables->every(fn (Deliverable $each): bool => $each->phase_id !== null));
     }
 
-    public function test_without_rows_one_deliverable_is_created_from_the_description_and_new_company_location_and_contact_are_created(): void
+    public function test_description_is_saved_separately_and_does_not_create_a_deliverable_automatically(): void
     {
         $this->modal()
             ->set('companyQuery', 'Brand New Place')
             ->set('locationName', 'Downtown')
             ->set('contactQuery', 'Pedro Gomez')
-            ->set('description', 'Door vinyl')
+            ->set('description', 'Door vinyl project')
+            ->call('save')
+            ->assertHasErrors(['deliverables'])
+            ->assertSee('Add at least one deliverable.');
+
+        $this->assertSame(0, WorkOrder::count());
+
+        $this->modal()
+            ->set('companyQuery', 'Brand New Place')
+            ->set('locationName', 'Downtown')
+            ->set('contactQuery', 'Pedro Gomez')
+            ->set('description', 'Door vinyl project')
+            ->set('newName', 'Front door vinyl')
             ->call('save')
             ->assertHasNoErrors();
 
@@ -188,7 +200,8 @@ class CreateWorkOrderModalTest extends TestCase
         $this->assertSame($client->id, $workOrder->client_id);
         $this->assertSame('DOWNTOWN', ClientLocation::find($workOrder->client_location_id)->name);
         $this->assertSame('PEDRO GOMEZ', Contact::find($workOrder->contact_id)->name);
-        $this->assertSame(['Door vinyl'], $workOrder->deliverables->pluck('task_name')->all());
+        $this->assertSame('Door vinyl project', $workOrder->description);
+        $this->assertSame(['Front door vinyl'], $workOrder->deliverables->pluck('task_name')->all());
         $this->assertNull($workOrder->number);
     }
 
@@ -210,7 +223,7 @@ class CreateWorkOrderModalTest extends TestCase
         WorkOrder::factory()->create(['number' => 'WO 9']);
 
         $this->modal()
-            ->set('companyQuery', 'Acme')->set('description', 'Sign')->set('woNumber', 'WO 9')
+            ->set('companyQuery', 'Acme')->set('description', 'Sign')->set('newName', 'Sign piece')->set('woNumber', 'WO 9')
             ->call('save')
             ->assertSet('isOpen', true)
             ->assertSeeHtml('data-submit-error')
@@ -237,7 +250,7 @@ class CreateWorkOrderModalTest extends TestCase
     {
         $manager = User::factory()->coordinator()->create();
 
-        $this->modal()->set('companyQuery', 'Acme')->set('description', 'Sign')->set('assigneeId', (string) $manager->id)->call('save')->assertHasErrors('assigneeId');
+        $this->modal()->set('companyQuery', 'Acme')->set('description', 'Sign')->set('newName', 'Sign piece')->set('assigneeId', (string) $manager->id)->call('save')->assertHasErrors('assigneeId');
     }
 
     public function test_it_renders_in_both_locales_without_missing_keys_and_stays_small(): void

@@ -196,4 +196,55 @@
         <button type="button" class="font-semibold underline" x-on:click="undo()">{{ __('Undo') }}</button>
         <span class="text-white/50">⌘Z</span>
     </div>
+
+    {{-- Associate quick note modal --}}
+    @if($associatingNoteId !== null && $this->associatingNote)
+        <div class="fixed inset-0 z-[500] flex items-center justify-center bg-black/40 p-4" data-no-box wire:keydown.escape.window="cancelNoteAssociation">
+            <div class="w-full max-w-md space-y-4 rounded-panel border border-line bg-surface p-5 shadow-panel" role="dialog" aria-modal="true" aria-label="{{ __('Associate quick note') }}">
+                <div>
+                    <h3 class="text-row font-semibold text-ink">{{ __('Complete quick note') }}</h3>
+                    <p class="mt-1 rounded-control border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-body text-ink">{{ $this->associatingNote->title }}</p>
+                </div>
+                <div class="space-y-3">
+                    <div>
+                        <label class="ui-label" for="pw-note-wo">{{ __('Work order') }}</label>
+                        <input id="pw-note-wo" type="text" wire:model.live.debounce.250ms="noteWorkOrderSearch" placeholder="{{ __('Search WO number or client…') }}" class="ui-input">
+                        @error('noteWorkOrderId') <span class="mt-1 block text-meta text-danger">{{ $message }}</span> @enderror
+                        <div class="mt-1 max-h-40 overflow-y-auto rounded-control border border-line divide-y divide-line">
+                            @forelse($this->noteWorkOrderResults as $wo)
+                                <button type="button" wire:key="note-wo-{{ $wo->id }}" wire:click="selectNoteWorkOrder({{ $wo->id }})"
+                                        @class([
+                                            'flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-meta hover:bg-sunken',
+                                            'bg-sunken font-semibold text-ink' => $noteWorkOrderId === $wo->id,
+                                        ])>
+                                    <span class="truncate">{{ trim(($wo->number ?? '').' · '.\App\Support\TitleCase::from($wo->displayName()), ' ·') }}</span>
+                                    @if($wo->description)
+                                        <span class="truncate text-ink-3">{{ $wo->description }}</span>
+                                    @endif
+                                </button>
+                            @empty
+                                <p class="px-2.5 py-2 text-meta text-ink-3">{{ __('No work orders found.') }}</p>
+                            @endforelse
+                        </div>
+                    </div>
+                    @if($noteWorkOrderId !== null)
+                        <div>
+                            <label class="ui-label" for="pw-note-deliverable">{{ __('Deliverable') }}</label>
+                            <select id="pw-note-deliverable" wire:model="noteDeliverableId" class="ui-select">
+                                <option value="">{{ __('Select a deliverable…') }}</option>
+                                @foreach($this->noteDeliverableOptions as $option)
+                                    <option value="{{ $option->id }}">{{ $option->task_name }}</option>
+                                @endforeach
+                            </select>
+                            @error('noteDeliverableId') <span class="mt-1 block text-meta text-danger">{{ $message }}</span> @enderror
+                        </div>
+                    @endif
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" wire:click="cancelNoteAssociation" class="ui-btn ui-btn-ghost">{{ __('Cancel') }}</button>
+                    <button type="button" wire:click="confirmNoteAssociation" class="ui-btn ui-btn-primary" @disabled($noteWorkOrderId === null || $noteDeliverableId === null)>{{ __('Associate & complete') }}</button>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

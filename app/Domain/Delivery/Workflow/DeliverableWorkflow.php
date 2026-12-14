@@ -95,6 +95,10 @@ class DeliverableWorkflow
             return self::RULE_CLOSE;
         }
 
+        if ($from === DeliverableStatus::IN_DESIGN && $to === DeliverableStatus::CLIENT_REVIEW && ($context['skip_internal_review'] ?? false)) {
+            return self::RULE_FORWARD;
+        }
+
         if ($from->next() === $to) {
             return self::RULE_FORWARD;
         }
@@ -185,6 +189,7 @@ class DeliverableWorkflow
                     'due_target_from' => $dueBefore?->toDateString(),
                     'due_target_to' => $deliverable->due_target?->toDateString() !== $dueBefore?->toDateString() ? $deliverable->due_target?->toDateString() : null,
                     'approvals_reset' => $approvalsReset ?: null,
+                    'skipped_internal_review' => ($context['skip_internal_review'] ?? false) ? true : null,
                 ], fn (mixed $value): bool => $value !== null),
             );
 

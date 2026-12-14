@@ -5,6 +5,7 @@ namespace App\Livewire\WorkOrders;
 use App\Application\Delivery\Actions\AddDeliverable;
 use App\Application\Delivery\Actions\AddPhase;
 use App\Application\Delivery\Actions\ApproveAllInClientReview;
+use App\Application\Delivery\Actions\AssignDeliverable;
 use App\Application\Delivery\Actions\LogReceipt;
 use App\Application\Delivery\Actions\ResolveAlert;
 use App\Application\Delivery\Actions\SendBatchToClient;
@@ -26,6 +27,7 @@ use App\Models\User;
 use App\Support\TitleCase;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
@@ -68,6 +70,21 @@ class WorkOrderShow extends Component
     public function canEdit(): bool
     {
         return Roles::isManager(Auth::user());
+    }
+
+    #[Computed]
+    public function canAssign(): bool
+    {
+        return Roles::isManager(Auth::user());
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    #[Computed]
+    public function assignableUsers(): Collection
+    {
+        return User::query()->designTeam()->orderBy('name')->get(['id', 'name']);
     }
 
     /**
@@ -234,9 +251,25 @@ class WorkOrderShow extends Component
         });
     }
 
-    public function addDeliverable(string $name, string $size = '', string $material = '', ?int $quantity = null, ?int $phaseId = null): void
+    public function assignDeliverable(int $deliverableId, ?int $userId): void
     {
-        $this->attempt(function () use ($name, $size, $material, $quantity, $phaseId): void {
+        $this->attempt(function () use ($deliverableId, $userId): void {
+            $deliverable = Deliverable::query()
+                ->where('work_order_id', $this->workOrder->getKey())
+                ->findOrFail($deliverableId);
+            $assignee = $userId !== null ? User::query()->find($userId) : null;
+
+            $changed = app(AssignDeliverable::class)($deliverable, $assignee, Auth::user());
+            if ($changed) {
+                $this->dispatch('deliverable-changed', deliverableId: $deliverable->getKey());
+                $this->dispatch('toast', message: __('Designer changed.'));
+            }
+        });
+    }
+
+    public function addDeliverable(string $name, string $size = '', string $material = '', ?int $quantity = null, ?int $phaseId = null, ?int $assigneeId = null): void
+    {
+        $this->attempt(function () use ($name, $size, $material, $quantity, $phaseId, $assigneeId): void {
             if (trim($name) === '') {
                 throw WorkflowException::refused('Give the deliverable a name.');
             }
@@ -249,6 +282,7 @@ class WorkOrderShow extends Component
                 material: filled($material) ? trim($material) : null,
                 quantity: $quantity,
                 phase: $phase,
+                assigneeId: $assigneeId ?? $this->workOrder->assignee_id,
                 actor: Auth::user(),
             );
             $this->dispatch('toast', message: __('Deliverable added.'));

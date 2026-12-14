@@ -51,20 +51,24 @@
              x-on:click.outside="if (quick && Date.now() - quick.opened > 250) { closeQuick() }"
              x-on:keydown.escape.stop="closeQuick()">
             <template x-if="quick && quick.cell === '{{ $key }}' && ! quick.deliverableId">
-                <div class="space-y-0.5">
-                    <input type="text" class="ui-input h-7 text-meta" placeholder="{{ __('WO, client or piece…') }}" x-model="quick.query"
+                <div class="space-y-1">
+                    <input type="text" class="ui-input h-7 text-meta" placeholder="{{ __('Write a note or search WO…') }}" x-model="quick.query"
                            x-on:input.debounce.250ms="searchDeliverables()"
                            x-on:keydown.down.prevent="moveActive(1)" x-on:keydown.up.prevent="moveActive(-1)"
-                           x-on:keydown.enter.prevent="pickDeliverable(quick.results[quick.active])">
-                    <template x-for="(result, index) in quick.results" x-bind:key="result.id">
-                        <button type="button" class="block w-full rounded px-1.5 py-1 text-left"
-                                x-bind:class="index === quick.active ? 'bg-sunken' : 'hover:bg-sunken'"
-                                x-on:click="pickDeliverable(result)">
-                            <span class="block truncate text-[11px] font-semibold text-ink" x-text="result.title"></span>
-                            <span class="block truncate text-[11px] text-ink-2" x-text="result.piece"></span>
-                        </button>
+                           x-on:keydown.enter.prevent="handleQuickEnter()">
+                    <template x-if="quick.results.length > 0">
+                        <div class="space-y-0.5 border-t border-line pt-1">
+                            <template x-for="(result, index) in quick.results" x-bind:key="result.id">
+                                <button type="button" class="block w-full rounded px-1.5 py-1 text-left"
+                                        x-bind:class="index === quick.active ? 'bg-sunken' : 'hover:bg-sunken'"
+                                        x-on:click="pickDeliverable(result)">
+                                    <span class="block truncate text-[11px] font-semibold text-ink" x-text="result.title"></span>
+                                    <span class="block truncate text-[11px] text-ink-2" x-text="result.piece"></span>
+                                </button>
+                            </template>
+                        </div>
                     </template>
-                    <p x-show="quick.query.length >= 2 && quick.results.length === 0" class="px-1 text-[11px] text-ink-3">{{ __('Type a WO number, client or piece.') }}</p>
+                    <p class="text-[10px] text-ink-3">{{ __('Enter saves quick note · Esc closes') }}</p>
                 </div>
             </template>
             <template x-if="quick && quick.cell === '{{ $key }}' && quick.deliverableId">

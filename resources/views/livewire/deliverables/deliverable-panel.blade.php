@@ -175,7 +175,22 @@
                     @if($can['block'] && ! $isClosed && $block === null)
                         <button type="button" wire:click="openSheet('block')" class="ui-btn ui-btn-secondary ui-btn-sm">{{ __('Block') }}</button>
                     @endif
-                    @if($primary)
+                    @if($deliverable->status === \App\Domain\Delivery\Enums\DeliverableStatus::IN_DESIGN && ! $isClosed && $block === null && $hold === null && ($primary || $can['skipInternalReview']))
+                        <div class="relative" x-data="{ sendMenu: false }">
+                            <button type="button" @click="sendMenu = ! sendMenu" class="ui-btn ui-btn-primary ui-btn-sm" :aria-expanded="sendMenu">
+                                <span>{{ __('Send to…') }}</span>
+                                <x-lucide-chevron-down class="h-3.5 w-3.5" />
+                            </button>
+                            <div x-show="sendMenu" x-cloak @click.outside="sendMenu = false" @click="sendMenu = false" class="absolute right-0 top-full z-20 mt-1 w-44 rounded-card border border-line bg-surface py-1 text-body shadow-menu">
+                                @if($primary)
+                                    <button type="button" wire:click="runPrimary" wire:loading.attr="disabled" wire:target="runPrimary" class="block w-full px-3 py-1.5 text-left text-ink hover:bg-sunken" data-primary-action="{{ $primary['key'] }}">{{ __('Internal review') }}</button>
+                                @endif
+                                @if($can['skipInternalReview'])
+                                    <button type="button" wire:click="skipInternalReview" wire:loading.attr="disabled" wire:target="skipInternalReview" class="block w-full px-3 py-1.5 text-left text-ink hover:bg-sunken" data-skip-internal-review>{{ __('Client review') }}</button>
+                                @endif
+                            </div>
+                        </div>
+                    @elseif($primary)
                         <button type="button" wire:click="runPrimary" wire:loading.attr="disabled" wire:target="runPrimary" class="ui-btn ui-btn-primary ui-btn-sm" data-primary-action="{{ $primary['key'] }}">{{ $primary['label'] }}</button>
                     @endif
                     <div class="relative">
@@ -269,6 +284,25 @@
                     <div class="mx-5 mt-4 flex items-start justify-between gap-3 rounded-card px-3 py-2 text-body {{ $noticeTone === 'danger' ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok-ink' }}" role="status" data-notice="{{ $noticeTone }}">
                         <span>{{ $noticeText }}</span>
                         <button type="button" wire:click="dismissNotice" class="shrink-0" aria-label="{{ __('Dismiss') }}"><x-lucide-x class="h-4 w-4" /></button>
+                    </div>
+                @endif
+
+                @if($this->unscheduledTasks->isNotEmpty() && $can['manageTasks'] && ! $isClosed)
+                    <div class="mx-5 mt-4 space-y-2 rounded-card border border-warn/40 bg-warn-soft px-3 py-2.5 text-body text-ink" data-banner="unscheduled-tasks">
+                        <p class="font-medium text-warn">{{ __('Tasks pending planned date') }}</p>
+                        <p class="text-meta text-ink-2">{{ __('Assign a planned date to each task below so it appears in the Weekly Planner.') }}</p>
+                        <ul class="space-y-1.5">
+                            @foreach($this->unscheduledTasks as $unscheduled)
+                                @php
+                                    $unscheduledTitle = $unscheduled->title_key ? __($unscheduled->title_key, $unscheduled->title_params ?? []) : $unscheduled->title;
+                                @endphp
+                                <li wire:key="unscheduled-{{ $unscheduled->id }}" class="flex items-center justify-between gap-2">
+                                    <span class="min-w-0 truncate text-meta font-medium text-ink">{{ $unscheduledTitle }}</span>
+                                    <input type="date" class="ui-input h-7 w-36 shrink-0 text-meta" aria-label="{{ __('Planned date') }} · {{ $unscheduledTitle }}"
+                                        wire:change="rescheduleTask({{ $unscheduled->id }}, $event.target.value)">
+                                </li>
+                            @endforeach
+                        </ul>
                     </div>
                 @endif
 

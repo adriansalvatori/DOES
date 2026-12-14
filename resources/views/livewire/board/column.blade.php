@@ -33,16 +33,21 @@
                 @endif
                 @php($workOrder = $group->first()->workOrder)
                 <section class="space-y-2" wire:key="wo-{{ $workOrderId }}">
-                    <div class="flex items-center gap-1.5 min-w-0 px-0.5">
-                        <x-wo-badge :number="$workOrder?->number" />
-                        <span class="text-meta font-medium text-ink truncate">{{ \App\Support\TitleCase::from($workOrder?->displayName() ?: $group->first()->company_name) }}</span>
-                        @if($confirmsReceipts)
-                            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm ml-auto"
-                                    @click="$dispatch('board-receive', { scope: 'work_order', id: {{ (int) $workOrderId }}, count: {{ $group->count() }} })">
-                                {{ __('Confirm all received') }}
-                            </button>
-                        @else
-                            <span class="ml-auto text-meta text-ink-3 tabular-nums">{{ $group->count() }}</span>
+                    <div class="space-y-0.5 px-0.5">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <x-wo-badge :number="$workOrder?->number" />
+                            <span class="text-meta font-medium text-ink truncate">{{ \App\Support\TitleCase::from($workOrder?->displayName() ?: $group->first()->company_name) }}</span>
+                            @if($confirmsReceipts)
+                                <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm ml-auto"
+                                        @click="$dispatch('board-receive', { scope: 'work_order', id: {{ (int) $workOrderId }}, count: {{ $group->count() }} })">
+                                    {{ __('Confirm all received') }}
+                                </button>
+                            @else
+                                <span class="ml-auto text-meta text-ink-3 tabular-nums">{{ $group->count() }}</span>
+                            @endif
+                        </div>
+                        @if(filled($workOrder?->description))
+                            <p class="text-[11px] font-normal text-ink-3 truncate" title="{{ $workOrder->description }}">{{ $workOrder->description }}</p>
                         @endif
                     </div>
                     @foreach($group as $card)

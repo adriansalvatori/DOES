@@ -63,7 +63,7 @@ class AddDeliverable
                 'material' => $material,
                 'quantity' => $quantity,
                 'flag_codes' => $flags,
-                'assignee_id' => $assigneeId,
+                'assignee_id' => $assigneeId ?? $workOrder->assignee_id,
                 'trello_card_url' => $trelloLink,
                 'due_target' => $this->sla->newWorkDueTarget()->toDateString(),
                 'carry_over_count' => 0,

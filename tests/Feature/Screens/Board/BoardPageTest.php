@@ -19,6 +19,7 @@ use App\Models\Client;
 use App\Models\ClientLocation;
 use App\Models\Media;
 use App\Models\OrderComment;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
@@ -285,6 +286,8 @@ class BoardPageTest extends DeliveryTestCase
 
     public function test_a_column_pages_its_cards(): void
     {
+        Setting::set('board_column_cap', 25);
+        Setting::set('board_column_cap', 25);
         Deliverable::factory()->count(25 + 5)->inStatus(DeliverableStatus::READY)->create();
 
         Livewire::actingAs($this->manager())->test(Column::class, ['status' => 'ready'])
@@ -407,5 +410,20 @@ class BoardPageTest extends DeliveryTestCase
         $this->deliverable(DeliverableStatus::INTAKE, ['task_name' => 'Working card']);
 
         $this->board($this->manager())->assertSee('Working card')->assertDontSee('Backlog card');
+    }
+
+    public function test_grouped_cards_still_display_client_name_with_secondary_hierarchy(): void
+    {
+        $workOrder = $this->workOrderFor('TALPA', null, 'WO 16125');
+        $workOrder->update(['description' => 'Exterior signage project']);
+        $this->deliverable(DeliverableStatus::READY, ['task_name' => 'Columna'], $workOrder);
+        $this->deliverable(DeliverableStatus::READY, ['task_name' => 'Poster'], $workOrder);
+
+        $html = $this->board($this->manager())->html();
+
+        $this->assertSame(2, substr_count($html, 'data-card-client'));
+        $this->assertStringContainsString('text-meta font-normal text-ink-2 truncate', $html);
+        $this->assertStringContainsString('Exterior signage project', $html);
+        $this->assertStringContainsString('overflow-x-auto overflow-y-hidden', $html);
     }
 }

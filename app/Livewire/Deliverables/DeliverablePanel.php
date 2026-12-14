@@ -5,12 +5,14 @@ namespace App\Livewire\Deliverables;
 use App\Application\Delivery\Actions\AddComment;
 use App\Application\Delivery\Actions\AddTask;
 use App\Application\Delivery\Actions\ApproveByReviewer;
+use App\Application\Delivery\Actions\AssignDeliverable;
 use App\Application\Delivery\Actions\AttachUploadedFile;
 use App\Application\Delivery\Actions\BlockDeliverable;
 use App\Application\Delivery\Actions\ChangeDueTarget;
 use App\Application\Delivery\Actions\ChangeReviewer;
 use App\Application\Delivery\Actions\CloseDeliverable;
 use App\Application\Delivery\Actions\CompleteTask;
+use App\Application\Delivery\Actions\DeleteTask;
 use App\Application\Delivery\Actions\DuplicateDeliverable;
 use App\Application\Delivery\Actions\LogReceipt;
 use App\Application\Delivery\Actions\MarkProduced;
@@ -24,10 +26,12 @@ use App\Application\Delivery\Actions\ReopenDeliverable;
 use App\Application\Delivery\Actions\ReopenTask;
 use App\Application\Delivery\Actions\RequestChangesByReviewer;
 use App\Application\Delivery\Actions\RequestProductionSample;
+use App\Application\Delivery\Actions\RescheduleTask;
 use App\Application\Delivery\Actions\ResolveBlock;
 use App\Application\Delivery\Actions\Resume;
 use App\Application\Delivery\Actions\SendBatchToClient;
 use App\Application\Delivery\Actions\SetTaskPoints;
+use App\Application\Delivery\Actions\SkipInternalReview;
 use App\Application\Delivery\Actions\StartFileUpload;
 use App\Application\Delivery\Actions\StartProduction;
 use App\Application\Delivery\Actions\TrashDeliverable;
@@ -113,6 +117,8 @@ class DeliverablePanel extends Component
 
     public string $newTaskTitle = '';
 
+    public string $newTaskScheduledDate = '';
+
     public bool $newTaskIsGate = false;
 
     public string $approvalSource = 'client';
@@ -140,6 +146,7 @@ class DeliverablePanel extends Component
 
         $this->resetPanelState();
         $this->deliverableId = $deliverableId;
+        $this->newTaskScheduledDate = now()->toDateString();
         $this->isOpen = true;
     }
 
@@ -203,6 +210,15 @@ class DeliverablePanel extends Component
     public function tasks(): Collection
     {
         return $this->deliverable->tasks()->orderBy('id')->get();
+    }
+
+    /**
+     * @return Collection<int, Task>
+     */
+    #[Computed]
+    public function unscheduledTasks(): Collection
+    {
+        return $this->tasks()->filter(fn (Task $task): bool => $task->scheduled_date === null)->values();
     }
 
     /**
@@ -419,6 +435,14 @@ class DeliverablePanel extends Component
         $this->attempt(fn () => app(ChangeDueTarget::class)($deliverable, $day, $note, auth()->user()), __('Due date changed.'));
     }
 
+    public function changeAssignee(?int $userId): void
+    {
+        $deliverable = $this->deliverable;
+        $assignee = $userId !== null ? User::query()->find($userId) : null;
+
+        $this->attempt(fn () => app(AssignDeliverable::class)($deliverable, $assignee, auth()->user()), __('Designer changed.'));
+    }
+
     public function addComment(): void
     {
         $deliverable = $this->deliverable;
@@ -489,6 +513,13 @@ class DeliverablePanel extends Component
         $this->attempt(fn () => app(ApproveByReviewer::class)($deliverable, null, auth()->user()), __('Approved by the reviewer.'));
     }
 
+    public function skipInternalReview(): void
+    {
+        $deliverable = $this->deliverable;
+
+        $this->attempt(fn () => app(SkipInternalReview::class)($deliverable, auth()->user()), __('Sent to the client.'));
+    }
+
     public function submitReviewerChanges(): void
     {
         $this->validate(['sheetNote' => ['required', 'string', 'max:1000']], ['sheetNote.required' => __('Say what needs to change.')]);
@@ -556,14 +587,22 @@ class DeliverablePanel extends Component
 
     public function addTask(): void
     {
-        $this->validate(['newTaskTitle' => ['required', 'string', 'max:255']], ['newTaskTitle.required' => __('The task needs a title.')]);
+        $this->validate([
+            'newTaskTitle' => ['required', 'string', 'max:255'],
+            'newTaskScheduledDate' => ['required', 'date_format:Y-m-d'],
+        ], [
+            'newTaskTitle.required' => __('The task needs a title.'),
+            'newTaskScheduledDate.required' => __('Choose a planned date for the task.'),
+            'newTaskScheduledDate.date_format' => __('Choose a valid planned date.'),
+        ]);
 
         $deliverable = $this->deliverable;
         $next = $deliverable->status->next();
         $isGate = $this->newTaskIsGate && $next !== null;
         $title = $this->newTaskTitle;
+        $scheduledDate = CarbonImmutable::parse($this->newTaskScheduledDate);
 
-        $added = $this->attempt(function () use ($deliverable, $title, $isGate, $next): void {
+        $added = $this->attempt(function () use ($deliverable, $title, $isGate, $next, $scheduledDate): void {
             app(AddTask::class)(
                 $deliverable,
                 $title,
@@ -571,12 +610,53 @@ class DeliverablePanel extends Component
                 $isGate ? $next : null,
                 null,
                 auth()->user(),
+                $scheduledDate,
             );
         }, __('Task added.'));
 
         if ($added) {
             $this->reset('newTaskTitle', 'newTaskIsGate');
+            $this->newTaskScheduledDate = now()->toDateString();
         }
+    }
+
+    public function rescheduleTask(int $taskId, string $date): void
+    {
+        $task = Task::query()->where('order_id', $this->deliverableId)->find($taskId);
+
+        if ($task === null) {
+            return;
+        }
+
+        $validator = validator(['date' => $date], ['date' => ['required', 'date_format:Y-m-d']], [
+            'date.required' => __('Choose a valid planned date.'),
+            'date.date_format' => __('Choose a valid planned date.'),
+        ]);
+
+        if ($validator->fails()) {
+            $this->notify($validator->errors()->first(), 'danger');
+
+            return;
+        }
+
+        $this->attempt(
+            fn () => app(RescheduleTask::class)($task, CarbonImmutable::parse($date), auth()->user()),
+            __('Task date updated.'),
+        );
+    }
+
+    public function deleteTask(int $taskId): void
+    {
+        $task = Task::query()->where('order_id', $this->deliverableId)->find($taskId);
+
+        if ($task === null) {
+            return;
+        }
+
+        $this->attempt(
+            fn () => app(DeleteTask::class)($task, auth()->user()),
+            __('Task deleted.'),
+        );
     }
 
     public function submitBlock(): void
@@ -753,7 +833,7 @@ class DeliverablePanel extends Component
             return view('livewire.deliverables.deliverable-panel', ['deliverable' => null]);
         }
 
-        $abilities = collect(['updateDetails', 'move', 'block', 'resolveBlock', 'putOnHold', 'resume', 'close', 'reopen', 'duplicate', 'trash', 'plan', 'approveByReviewer', 'requestChangesByReviewer', 'recordClientApproval', 'recordClientChanges', 'manageTasks', 'logReceipt', 'changeReviewer', 'changeDueTarget', 'addComment', 'attachFile', 'requestProductionSample', 'merge'])
+        $abilities = collect(['updateDetails', 'move', 'block', 'resolveBlock', 'putOnHold', 'resume', 'close', 'reopen', 'duplicate', 'trash', 'plan', 'assign', 'approveByReviewer', 'skipInternalReview', 'requestChangesByReviewer', 'recordClientApproval', 'recordClientChanges', 'manageTasks', 'logReceipt', 'changeReviewer', 'changeDueTarget', 'addComment', 'attachFile', 'requestProductionSample', 'merge'])
             ->mapWithKeys(fn (string $ability): array => [$ability => $this->allows($ability)]);
 
         $workOrder = $deliverable->workOrder;
@@ -969,10 +1049,10 @@ class DeliverablePanel extends Component
     {
         $this->reset([
             'tab', 'sheet', 'sheetReason', 'sheetNote', 'planAssigneeId', 'planDay', 'planOverride', 'receiptMethod',
-            'noticeText', 'noticeTone', 'editing', 'details', 'edit', 'newTaskTitle', 'newTaskIsGate', 'approvalSource',
+            'noticeText', 'noticeTone', 'editing', 'details', 'edit', 'newTaskTitle', 'newTaskScheduledDate', 'newTaskIsGate', 'approvalSource',
             'measurementsConfirmed', 'estimateApproved', 'approvalNote', 'approvalEvidence', 'newComment',
         ]);
         $this->resetValidation();
-        unset($this->deliverable, $this->tasks, $this->standingApprovals, $this->events, $this->comments, $this->files, $this->activityCounts);
+        unset($this->deliverable, $this->tasks, $this->unscheduledTasks, $this->standingApprovals, $this->events, $this->comments, $this->files, $this->activityCounts);
     }
 }

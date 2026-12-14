@@ -208,7 +208,7 @@ class CreateWorkOrderModal extends Component
             'contactQuery' => ['nullable', 'string', 'max:255'],
             'locationName' => ['nullable', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:255'],
-            'deliverables' => ['array'],
+            'deliverables' => ['required', 'array', 'min:1'],
             'deliverables.*.name' => ['required', 'string', 'max:255'],
             'deliverables.*.size' => ['nullable', 'string', 'max:255'],
             'deliverables.*.material' => ['nullable', 'string', 'max:255'],
@@ -231,9 +231,7 @@ class CreateWorkOrderModal extends Component
 
         $actor = auth()->user();
         $parties = $this->resolveParties($matching);
-        $items = $this->deliverables === []
-            ? [['name' => trim($this->description), 'size' => '', 'material' => '', 'quantity' => 1]]
-            : $this->deliverables;
+        $items = $this->deliverables;
 
         $data = new CreateWorkOrderData(
             deliverables: array_map(fn (array $item): array => [
@@ -383,6 +381,8 @@ class CreateWorkOrderModal extends Component
         return [
             'companyQuery.required' => __('The company is required.'),
             'description.required' => __('The job description is required.'),
+            'deliverables.required' => __('Add at least one deliverable.'),
+            'deliverables.min' => __('Add at least one deliverable.'),
             'newName.required' => __('The deliverable name is required.'),
             'deliverables.*.name.required' => __('The deliverable name is required.'),
             'newQuantity.integer' => __('The quantity must be a whole number.'),

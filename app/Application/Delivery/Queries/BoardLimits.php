@@ -11,7 +11,7 @@ use App\Models\Setting;
  */
 class BoardLimits
 {
-    public const DEFAULT_COLUMN_CAP = 25;
+    public const DEFAULT_COLUMN_CAP = 500;
 
     public function defaultWipLimit(): int
     {

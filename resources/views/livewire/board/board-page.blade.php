@@ -1,4 +1,4 @@
-<div wire:poll.visible.30s="checkForChanges" class="h-full flex flex-col gap-3 min-h-0 overflow-hidden">
+<div wire:poll.visible.30s="checkForChanges" class="flex-1 h-full flex flex-col gap-3 min-h-0 overflow-hidden">
     <x-ui.page-header :title="__('Board')">
         <x-slot:toolbar>
             <div class="inline-flex items-center gap-0.5 p-0.5 rounded-control bg-sunken shrink-0" role="group" aria-label="{{ __('Area') }}">
@@ -59,7 +59,7 @@
         </x-slot:toolbar>
     </x-ui.page-header>
 
-    <div class="flex gap-3 overflow-x-auto pb-3 pt-1 custom-horizontal-scrollbar flex-1 min-h-0 w-full"
+    <div class="flex gap-3 overflow-x-auto overflow-y-hidden pb-2 pt-1 custom-horizontal-scrollbar flex-1 min-h-0 w-full"
          x-data="{
             frame: null,
             speed: 0,

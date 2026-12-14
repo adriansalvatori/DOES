@@ -173,10 +173,10 @@
                         @php
                             $deliverable = $task->deliverable;
                             $done = $task->isDone();
-                            $ownerId = $task->assignee_user_id ?? $deliverable->assignee_id;
+                            $ownerId = $task->assignee_user_id ?? $deliverable?->assignee_id;
                             $mayTick = $this->canEdit || ($viewer->designs() && $ownerId === $viewer->getKey());
                             $late = ! $done && $task->scheduled_date->toDateString() < now()->toDateString();
-                            $client = \App\Support\TitleCase::from($deliverable->workOrder?->displayName() ?: $deliverable->company_name);
+                            $client = $deliverable !== null ? \App\Support\TitleCase::from($deliverable->workOrder?->displayName() ?: $deliverable->company_name) : '';
                         @endphp
                         <li wire:key="type-task-{{ $task->id }}-{{ $done ? 'd' : 'o' }}" class="flex items-start gap-2 px-3 py-1 hover:bg-sunken">
                             @if($mayTick)
@@ -187,11 +187,13 @@
                             @else
                                 <span class="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border border-line-strong"></span>
                             @endif
-                            <div role="button" tabindex="0" @class(['min-w-0 flex-1 cursor-pointer', 'opacity-60' => $done])
-                                 x-on:click="$dispatch('open-deliverable', { deliverableId: {{ $deliverable->id }} })"
-                                 x-on:keydown.enter.prevent="$dispatch('open-deliverable', { deliverableId: {{ $deliverable->id }} })">
+                            <div @if($deliverable !== null) role="button" tabindex="0" x-on:click="$dispatch('open-deliverable', { deliverableId: {{ $deliverable->id }} })" x-on:keydown.enter.prevent="$dispatch('open-deliverable', { deliverableId: {{ $deliverable->id }} })" @endif @class(['min-w-0 flex-1', 'cursor-pointer' => $deliverable !== null, 'opacity-60' => $done])>
                                 <p @class(['truncate text-meta font-medium', 'text-ink' => ! $done, 'ui-done line-through' => $done]) title="{{ $task->title }}">{{ $client ?: $task->title }}</p>
-                                <p class="truncate text-[11px] text-ink-3" title="{{ $deliverable->task_name }}">{{ $deliverable->task_name }}</p>
+                                @if($deliverable !== null)
+                                    <p class="truncate text-[11px] text-ink-3" title="{{ $deliverable->task_name }}">{{ $deliverable->task_name }}</p>
+                                @else
+                                    <p class="truncate text-[11px] text-amber-800">{{ __('Quick note') }}</p>
+                                @endif
                             </div>
                             <span @class(['shrink-0 pt-0.5 text-[11px] tabular-nums', 'font-semibold text-danger' => $late, 'text-ink-3' => ! $late])>{{ $shortDate($task->scheduled_date) }}</span>
                         </li>

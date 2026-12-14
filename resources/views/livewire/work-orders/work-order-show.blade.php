@@ -12,7 +12,7 @@
         dialog: null,
         approve: { source: 'client', measurements: true, estimate: true, note: '' },
         receive: { method: '{{ $workOrder->fulfillment_method?->value ?? 'delivery' }}', date: '{{ now()->toDateString() }}', note: '' },
-        piece: { name: '', size: '', material: '', quantity: '', phaseId: '' },
+        piece: { name: '', size: '', material: '', quantity: '', phaseId: '', assigneeId: '{{ $workOrder->assignee_id ?? '' }}' },
         phase: { name: '', date: '' },
         open(kind) { this.dialog = kind; },
         close() { this.dialog = null; },
@@ -20,6 +20,7 @@
         saving: false,
         original: {{ \Illuminate\Support\Js::from([
             'number' => $workOrder->number,
+            'description' => $workOrder->description,
             'estimate_invoice_number' => $workOrder->estimate_invoice_number,
             'promised_date' => $workOrder->promised_date?->toDateString(),
             'fulfillment_method' => $workOrder->fulfillment_method?->value,
@@ -58,6 +59,7 @@
         async save() {
             const fields = [
                 { key: 'number', label: @js(__('WO number')), old: this.original.number, now: this.form.number },
+                { key: 'description', label: @js(__('Description')), old: this.original.description, now: this.form.description },
                 { key: 'client_id', label: @js(__('Company')), old: this.original.client_name, now: this.form.client_name },
                 { key: 'client_location_id', label: @js(__('Location')), old: this.original.location_name, now: this.optionName(this.options.locations, this.form.client_location_id) },
                 { key: 'contact_id', label: @js(__('Contact')), old: this.original.contact_name, now: this.optionName(this.options.contacts, this.form.contact_id) },
@@ -106,6 +108,7 @@
     {{-- Record data: read view and manager edit form. --}}
     <section class="ui-card p-4">
         <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" x-show="! editing">
+            <div class="sm:col-span-2 lg:col-span-4"><dt class="ui-label">{{ __('Description') }}</dt><dd class="text-body text-ink" data-wo-description>{{ $workOrder->description ?: '—' }}</dd></div>
             <div><dt class="ui-label">{{ __('Contact') }}</dt><dd class="text-body text-ink">{{ $contactName ?: '—' }}</dd></div>
             <div><dt class="ui-label">{{ __('Estimate / invoice') }}</dt><dd class="text-body text-ink">{{ $workOrder->estimate_invoice_number ?: '—' }}</dd></div>
             <div><dt class="ui-label">{{ __('Fulfillment method') }}</dt><dd class="text-body text-ink">{{ $workOrder->fulfillment_method?->label() ?? '—' }}</dd></div>
@@ -140,6 +143,7 @@
         <form x-show="editing" x-cloak x-on:submit.prevent="save()" class="space-y-4" style="display: none;">
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <label class="block"><span class="ui-label">{{ __('WO number') }}</span><input type="text" x-model="form.number" class="ui-input"></label>
+                <label class="block sm:col-span-2"><span class="ui-label">{{ __('Description') }}</span><input type="text" x-model="form.description" class="ui-input"></label>
                 <div class="relative">
                     <label class="block"><span class="ui-label">{{ __('Company') }}</span>
                         <input type="text" x-model="clientSearch" x-on:input.debounce.300ms="searchClients()" class="ui-input" autocomplete="off" placeholder="{{ __('Search companies...') }}"></label>
@@ -275,7 +279,19 @@
                                     <x-ui.tag :tone="$flag === \App\Domain\Delivery\Enums\DeliverableFlag::URGENT ? 'danger' : 'neutral'">{{ $flag->label() }}</x-ui.tag>
                                 @endforeach
                             </span>
-                            <x-ui.person :person="$deliverable->assignee" size="sm" />
+                            @if($this->canAssign && ! $status?->isClosed())
+                                <div class="w-36 shrink-0" x-on:click.stop>
+                                    <select class="ui-select" aria-label="{{ __('Designer') }}" data-deliverable-assignee="{{ $deliverable->id }}"
+                                        x-on:change="$wire.assignDeliverable({{ $deliverable->id }}, $event.target.value ? Number($event.target.value) : null)">
+                                        <option value="" @selected($deliverable->assignee_id === null)>{{ __('Unassigned') }}</option>
+                                        @foreach($this->assignableUsers as $option)
+                                            <option value="{{ $option->id }}" @selected($deliverable->assignee_id === $option->id)>{{ $option->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @else
+                                <x-ui.person :person="$deliverable->assignee" size="sm" />
+                            @endif
                         </li>
                     @endforeach
                 </ul>
@@ -340,10 +356,15 @@
                                 @foreach($workOrder->phases as $phase)<option value="{{ $phase->id }}">{{ $phase->name }}</option>@endforeach
                             </select></label>
                     @endif
+                    <label class="block"><span class="ui-label">{{ __('Designer') }}</span>
+                        <select x-model="piece.assigneeId" class="ui-select">
+                            <option value="">{{ __('Unassigned') }}</option>
+                            @foreach($this->assignableUsers as $option)<option value="{{ $option->id }}">{{ $option->name }}</option>@endforeach
+                        </select></label>
                     <div class="flex justify-end gap-2">
                         <button type="button" class="ui-btn ui-btn-ghost" x-on:click="close()">{{ __('Cancel') }}</button>
                         <button type="button" class="ui-btn ui-btn-primary" x-bind:disabled="piece.name.trim() === ''"
-                            x-on:click="$wire.addDeliverable(piece.name, piece.size, piece.material, piece.quantity ? Number(piece.quantity) : null, piece.phaseId ? Number(piece.phaseId) : null).then(() => { piece = { name: '', size: '', material: '', quantity: '', phaseId: '' }; close(); })">{{ __('Add deliverable') }}</button>
+                            x-on:click="$wire.addDeliverable(piece.name, piece.size, piece.material, piece.quantity ? Number(piece.quantity) : null, piece.phaseId ? Number(piece.phaseId) : null, piece.assigneeId ? Number(piece.assigneeId) : null).then(() => { piece = { name: '', size: '', material: '', quantity: '', phaseId: '', assigneeId: '{{ $workOrder->assignee_id ?? '' }}' }; close(); })">{{ __('Add deliverable') }}</button>
                     </div>
                 </div>
             </template>

@@ -45,6 +45,7 @@ class CreateWorkOrder
                 'company_name' => $this->companyNameFor($data),
                 'client_location_id' => $data->clientLocationId,
                 'contact_id' => $data->contactId,
+                'assignee_id' => $data->assigneeId,
                 'description' => $data->description,
                 'estimate_invoice_number' => $data->estimateInvoiceNumber,
                 'promised_date' => $data->promisedDate?->toDateString(),

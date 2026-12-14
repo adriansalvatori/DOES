@@ -156,7 +156,8 @@
 
                     {{-- Deliverables --}}
                     <div>
-                        <span class="ui-label">{{ __('Deliverables (size · material · quantity)') }} <span class="font-normal text-ink-3">{{ __('Leave empty to create one deliverable from the description.') }}</span></span>
+                        <span class="ui-label">{{ __('Deliverables (size · material · quantity)') }} <span class="text-danger">*</span></span>
+                        @error('deliverables') <span class="mb-1 block text-meta text-danger">{{ $message }}</span> @enderror
                         @if($deliverables !== [])
                             <ul class="mb-2 divide-y divide-line rounded-card border border-line" data-deliverable-rows>
                                 @foreach($deliverables as $index => $row)

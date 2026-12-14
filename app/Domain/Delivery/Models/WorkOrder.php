@@ -6,6 +6,7 @@ use App\Domain\Delivery\Enums\FulfillmentMethod;
 use App\Models\Client;
 use App\Models\ClientLocation;
 use App\Models\Contact;
+use App\Models\User;
 use Database\Factories\Domain\Delivery\Models\WorkOrderFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -25,6 +26,7 @@ class WorkOrder extends Model
         'company_name',
         'client_location_id',
         'contact_id',
+        'assignee_id',
         'description',
         'estimate_invoice_number',
         'promised_date',
@@ -86,6 +88,11 @@ class WorkOrder extends Model
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
+    }
+
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assignee_id');
     }
 
     public function phases(): HasMany

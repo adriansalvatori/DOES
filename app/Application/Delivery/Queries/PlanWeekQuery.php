@@ -74,8 +74,9 @@ class PlanWeekQuery
                     'points' => (int) $cellTasks->sum('points'),
                     'open' => $cellTasks->reject(fn (Task $task): bool => $task->isDone())->count(),
                     'used' => $cellTasks->toBase()
-                        ->reject(fn (Task $task): bool => $task->isDone() || $task->deliverable->openBlock !== null)
+                        ->reject(fn (Task $task): bool => $task->isDone() || $task->deliverable?->openBlock !== null)
                         ->pluck('order_id')
+                        ->filter()
                         ->merge($cellDeliverables->filter(fn (Deliverable $deliverable): bool => $deliverable->openBlock === null)->modelKeys())
                         ->unique()->count(),
                 ];
@@ -93,13 +94,17 @@ class PlanWeekQuery
     private function tasks(CarbonImmutable $from, CarbonImmutable $to, bool $withCarryOver): Collection
     {
         return Task::query()
-            ->whereHas('deliverable', fn (Builder $deliverables) => $deliverables->inWorkspace())
+            ->where(fn (Builder $scope) => $scope
+                ->whereHas('deliverable', fn (Builder $deliverables) => $deliverables->inWorkspace())
+                ->orWhereNull('order_id'))
             ->where(fn (Builder $when) => $when
                 ->whereBetween('scheduled_date', [$from->toDateString(), $to->toDateString()])
                 ->when($withCarryOver, fn (Builder $late) => $late->orWhere(fn (Builder $carried) => $carried
                     ->where('scheduled_date', '<', $from->toDateString())
                     ->where('status', '!=', 'done')
-                    ->whereHas('deliverable', fn (Builder $deliverables) => $deliverables->active()))))
+                    ->where(fn (Builder $open) => $open
+                        ->whereHas('deliverable', fn (Builder $deliverables) => $deliverables->active())
+                        ->orWhereNull('order_id')))))
             ->with(['assignee', ...array_map(fn (string $relation): string => 'deliverable.'.$relation, self::DELIVERABLE)])
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -156,7 +161,7 @@ class PlanWeekQuery
         }
 
         return $tasks->sortBy([
-            fn (Task $a, Task $b): int => ($b->deliverable->priority?->rank() ?? 3) <=> ($a->deliverable->priority?->rank() ?? 3),
+            fn (Task $a, Task $b): int => ($b->deliverable?->priority?->rank() ?? 3) <=> ($a->deliverable?->priority?->rank() ?? 3),
             fn (Task $a, Task $b): int => [(int) $a->sort_order, $a->id] <=> [(int) $b->sort_order, $b->id],
         ])->values();
     }

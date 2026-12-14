@@ -294,7 +294,7 @@ function registerPlanWeek() {
         // Quick add -----------------------------------------------------------------------------------------------
 
         openQuick(cell, assigneeId, column, deliverableId = null, deliverableLabel = '') {
-            this.quick = { cell, assigneeId, column, deliverableId, deliverableLabel, query: '', results: [], title: '', active: 0, opened: Date.now() };
+            this.quick = { cell, assigneeId, column, deliverableId, deliverableLabel, query: '', results: [], title: '', active: -1, opened: Date.now() };
             this.$nextTick(() => this.$root.querySelector(`[data-quick="${cell}"] input`)?.focus());
         },
 
@@ -304,10 +304,17 @@ function registerPlanWeek() {
 
         async searchDeliverables() {
             const term = this.quick?.query ?? '';
+            if (term.trim().length < 2) {
+                if (this.quick) {
+                    this.quick.results = [];
+                    this.quick.active = -1;
+                }
+                return;
+            }
             const results = await this.$wire.searchDeliverables(term);
             if (this.quick && this.quick.query === term) {
                 this.quick.results = results;
-                this.quick.active = 0;
+                this.quick.active = -1;
             }
         },
 
@@ -317,13 +324,40 @@ function registerPlanWeek() {
             }
             this.quick.deliverableId = result.id;
             this.quick.deliverableLabel = result.label;
+            this.quick.results = [];
+            this.quick.active = -1;
             this.$nextTick(() => this.$root.querySelector(`[data-quick="${this.quick.cell}"] input`)?.focus());
         },
 
         moveActive(step) {
             const count = this.quick?.results.length ?? 0;
-            if (count) {
-                this.quick.active = (this.quick.active + step + count) % count;
+            if (! count) {
+                return;
+            }
+            if (this.quick.active === -1) {
+                this.quick.active = step > 0 ? 0 : count - 1;
+                return;
+            }
+            this.quick.active = (this.quick.active + step + count) % count;
+        },
+
+        async handleQuickEnter() {
+            const quick = this.quick;
+            if (! quick) {
+                return;
+            }
+            if (quick.active >= 0 && quick.results[quick.active]) {
+                this.pickDeliverable(quick.results[quick.active]);
+                return;
+            }
+            const text = quick.query.trim();
+            if (! text) {
+                return;
+            }
+            const result = await this.$wire.quickAdd(null, text, quick.assigneeId, quick.column);
+            if (result && result.ok) {
+                this.quick = { ...quick, query: '', results: [], active: -1 };
+                this.$nextTick(() => this.$root.querySelector(`[data-quick="${quick.cell}"] input`)?.focus());
             }
         },
 

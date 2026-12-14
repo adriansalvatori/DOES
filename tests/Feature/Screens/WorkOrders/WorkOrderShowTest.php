@@ -372,4 +372,36 @@ class WorkOrderShowTest extends TestCase
         }
         $this->assertSame($small, $count());
     }
+
+    public function test_description_is_shown_and_editable_in_work_order_show(): void
+    {
+        $workOrder = $this->workOrder(['description' => 'Lobby signage package']);
+        $admin = User::factory()->admin()->create();
+
+        Livewire::actingAs($admin)->test(WorkOrderShow::class, ['workOrder' => $workOrder])
+            ->assertSee('Lobby signage package')
+            ->call('saveDetails', ['description' => 'Updated lobby signage']);
+
+        $this->assertSame('Updated lobby signage', $workOrder->fresh()->description);
+    }
+
+    public function test_deliverables_can_be_assigned_independently_and_new_ones_inherit_wo_designer(): void
+    {
+        $ana = User::factory()->designer()->create(['name' => 'Ana']);
+        $luis = User::factory()->designer()->create(['name' => 'Luis']);
+        $workOrder = $this->workOrder(['assignee_id' => $ana->id]);
+        $first = $this->piece($workOrder, DeliverableStatus::IN_DESIGN, ['assignee_id' => $ana->id]);
+        $second = $this->piece($workOrder, DeliverableStatus::IN_DESIGN, ['assignee_id' => $ana->id]);
+        $admin = User::factory()->admin()->create();
+
+        Livewire::actingAs($admin)->test(WorkOrderShow::class, ['workOrder' => $workOrder])
+            ->call('assignDeliverable', $first->id, $luis->id)
+            ->call('addDeliverable', 'New banner');
+
+        $this->assertSame($luis->id, $first->fresh()->assignee_id);
+        $this->assertSame($ana->id, $second->fresh()->assignee_id);
+
+        $created = $workOrder->deliverables()->where('task_name', 'New banner')->firstOrFail();
+        $this->assertSame($ana->id, $created->assignee_id);
+    }
 }

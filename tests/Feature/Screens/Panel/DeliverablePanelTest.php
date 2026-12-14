@@ -120,7 +120,7 @@ class DeliverablePanelTest extends TestCase
         return [
             'intake' => [DeliverableStatus::INTAKE, 'Move to Ready', DeliverableStatus::READY],
             'ready' => [DeliverableStatus::READY, 'Move to In design', DeliverableStatus::IN_DESIGN],
-            'in design' => [DeliverableStatus::IN_DESIGN, 'Move to Internal review', DeliverableStatus::INTERNAL_REVIEW],
+            'in design' => [DeliverableStatus::IN_DESIGN, 'Internal review', DeliverableStatus::INTERNAL_REVIEW],
             'ready for production' => [DeliverableStatus::READY_FOR_PRODUCTION, 'Pull to production', DeliverableStatus::PRODUCTION_QUEUE],
             'production queue' => [DeliverableStatus::PRODUCTION_QUEUE, 'Start production', DeliverableStatus::IN_PRODUCTION],
             'in production' => [DeliverableStatus::IN_PRODUCTION, 'Mark as produced', DeliverableStatus::PRODUCED],
@@ -177,12 +177,86 @@ class DeliverablePanelTest extends TestCase
         $this->assertSame(DeliverableStatus::IN_DESIGN, $deliverable->fresh()->status);
     }
 
-    public function test_a_designer_waiting_on_the_reviewer_has_no_primary_action_in_internal_review(): void
+    public function test_a_designer_can_approve_and_send_to_client_in_internal_review(): void
     {
         $designer = User::factory()->designer()->create();
         $deliverable = $this->deliverable(DeliverableStatus::INTERNAL_REVIEW, ['assignee_id' => $designer->id]);
 
-        $this->panel($designer, $deliverable)->assertDontSeeHtml('data-primary-action')->call('showTab', 'approval')->assertSee('Waiting for the reviewer.');
+        $this->panel($designer, $deliverable)
+            ->assertSee('Approve')
+            ->call('runPrimary')
+            ->assertSee('Approved by the reviewer.')
+            ->assertSee('Send to client')
+            ->call('runPrimary')
+            ->assertSee('Client review');
+
+        $this->assertSame(DeliverableStatus::CLIENT_REVIEW, $deliverable->fresh()->status);
+    }
+
+    public function test_any_staff_user_can_skip_internal_review_from_in_design(): void
+    {
+        $sales = User::factory()->sales()->create();
+        $deliverable = $this->deliverable(DeliverableStatus::IN_DESIGN);
+
+        $this->panel($sales, $deliverable)
+            ->assertSee('Send to…')
+            ->assertSee('Client review')
+            ->call('skipInternalReview')
+            ->assertSee('Client review');
+
+        $deliverable->refresh();
+        $this->assertSame(DeliverableStatus::CLIENT_REVIEW, $deliverable->status);
+        $this->assertSame(0, Approval::where('deliverable_id', $deliverable->id)->count());
+    }
+
+    public function test_a_manager_can_change_a_deliverable_designer_independently_from_the_panel(): void
+    {
+        $ana = User::factory()->designer()->create(['name' => 'Ana']);
+        $luis = User::factory()->designer()->create(['name' => 'Luis']);
+        $workOrder = WorkOrder::factory()->create(['assignee_id' => $ana->id]);
+        $first = $this->deliverable(DeliverableStatus::IN_DESIGN, ['assignee_id' => $ana->id], $workOrder);
+        $second = $this->deliverable(DeliverableStatus::IN_DESIGN, ['assignee_id' => $ana->id], $workOrder);
+
+        $this->panel($this->manager(), $first)
+            ->call('changeAssignee', $luis->id)
+            ->assertSee('Designer changed.');
+
+        $this->assertSame($luis->id, $first->fresh()->assignee_id);
+        $this->assertSame($ana->id, $second->fresh()->assignee_id);
+    }
+
+    public function test_tasks_require_planned_date_can_be_rescheduled_individually_and_deleted(): void
+    {
+        $workOrder = WorkOrder::factory()->create(['promised_date' => '2026-12-10']);
+        $deliverable = $this->deliverable(DeliverableStatus::IN_DESIGN, ['planned_for' => '2026-12-01'], $workOrder);
+        $otherTask = Task::factory()->for($deliverable, 'deliverable')->create(['scheduled_date' => '2026-12-02']);
+        $historical = Task::factory()->for($deliverable, 'deliverable')->create(['title' => 'Legacy subtask', 'scheduled_date' => null]);
+
+        $panel = $this->panel($this->manager(), $deliverable)
+            ->assertSee('Tasks pending planned date')
+            ->assertSee('Legacy subtask')
+            ->set('newTaskTitle', 'Cut vinyl')
+            ->set('newTaskScheduledDate', '')
+            ->call('addTask')
+            ->assertHasErrors('newTaskScheduledDate')
+            ->set('newTaskScheduledDate', '2026-12-03')
+            ->call('addTask')
+            ->assertHasNoErrors();
+
+        $created = $deliverable->tasks()->where('title', 'Cut vinyl')->firstOrFail();
+        $this->assertSame('2026-12-03', $created->scheduled_date?->toDateString());
+        $this->assertNull($historical->fresh()->scheduled_date);
+
+        $panel->call('rescheduleTask', $created->id, '2026-12-05')
+            ->assertSee('Task date updated.');
+
+        $this->assertSame('2026-12-05', $created->fresh()->scheduled_date?->toDateString());
+        $this->assertSame('2026-12-02', $otherTask->fresh()->scheduled_date?->toDateString());
+        $this->assertSame('2026-12-01', $deliverable->fresh()->planned_for?->toDateString());
+        $this->assertSame('2026-12-10', $workOrder->fresh()->promised_date?->toDateString());
+
+        $panel->call('deleteTask', $created->id)->assertSee('Task deleted.');
+        $this->assertSoftDeleted('related_tasks', ['id' => $created->id]);
     }
 
     public function test_client_approval_with_everything_confirmed_moves_to_production_files(): void

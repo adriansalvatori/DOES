@@ -28,6 +28,7 @@ class AddTask
         ?DeliverableStatus $advancesTo = null,
         ?CarbonInterface $dueDate = null,
         ?User $actor = null,
+        ?CarbonInterface $scheduledDate = null,
     ): Task {
         $this->authorizeActor($actor, 'manageTasks', $deliverable);
 
@@ -43,6 +44,7 @@ class AddTask
             'advances_to' => $isGate ? $advancesTo : null,
             'required' => $isGate,
             'due_date' => $dueDate?->toDateString(),
+            'scheduled_date' => $scheduledDate?->toDateString(),
         ]);
 
         $this->log->record($deliverable, 'task_added', $actor, null, $task->title, ['task_id' => $task->getKey(), 'kind' => $kind->value]);

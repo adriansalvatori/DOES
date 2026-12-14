@@ -79,7 +79,7 @@ class IntegrationFixesTest extends DeliveryTestCase
         $this->assertCount(10, $ready->instance()->column->cards);
 
         $intake = Livewire::actingAs($this->manager())->test(Column::class, ['status' => 'intake']);
-        $this->assertCount(25, $intake->instance()->column->cards);
+        $this->assertCount(30, $intake->instance()->column->cards);
     }
 
     public function test_the_plan_week_query_returns_the_blocked_ready_backlog_capped_at_thirty(): void

@@ -79,7 +79,12 @@ class DeliverablePolicy
 
     public function approveByReviewer(User $user, Deliverable $deliverable): bool
     {
-        return Roles::isReviewer($user) || Roles::isManager($user);
+        return Roles::isReviewer($user) || Roles::isManager($user) || ($user->designs() && $this->canWork($user, $deliverable));
+    }
+
+    public function skipInternalReview(User $user, Deliverable $deliverable): bool
+    {
+        return $this->isStaff($user);
     }
 
     public function requestChangesByReviewer(User $user, Deliverable $deliverable): bool

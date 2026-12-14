@@ -18,6 +18,7 @@ use App\Domain\Delivery\Exceptions\WorkflowException;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\Task;
 use App\Domain\Delivery\Models\TaskTemplate;
+use App\Domain\Delivery\Models\WorkOrder;
 use App\Domain\Delivery\Support\Roles;
 use App\Models\Designer;
 use App\Models\User;
@@ -61,6 +62,14 @@ class PlanWeekPage extends Component
     public string $sort = PlanWeekQuery::SORT_MANUAL;
 
     public string $search = '';
+
+    public ?int $associatingNoteId = null;
+
+    public string $noteWorkOrderSearch = '';
+
+    public ?int $noteWorkOrderId = null;
+
+    public ?int $noteDeliverableId = null;
 
     /**
      * What ⌘Z puts back, newest last.
@@ -191,7 +200,7 @@ class PlanWeekPage extends Component
 
         foreach ($this->rows as $row) {
             foreach ($row['cells'] as $cell) {
-                $deliverables = $cell['tasks']->toBase()->reject(fn (Task $task): bool => $task->isDone())->map->deliverable->merge($cell['deliverables']->all());
+                $deliverables = $cell['tasks']->toBase()->reject(fn (Task $task): bool => $task->isDone())->map->deliverable->filter()->merge($cell['deliverables']->all());
 
                 foreach ($deliverables as $deliverable) {
                     $promised = $deliverable->workOrder?->promised_date;
@@ -304,12 +313,117 @@ class PlanWeekPage extends Component
     {
         $task = Task::query()->with('deliverable')->findOrFail($taskId);
 
+        if ($task->order_id === null && ! $task->isDone()) {
+            $this->openNoteAssociation($task->getKey());
+
+            return;
+        }
+
         $this->attempt(function () use ($task): void {
             Gate::forUser(auth()->user())->authorize('plan', [$task]);
             $wasDone = $task->isDone();
             $wasDone ? app(ReopenTask::class)($task, auth()->user()) : app(CompleteTask::class)($task, auth()->user());
             $this->remember('toggle', $wasDone ? __('Task reopened.') : __('Task done.'), ['ids' => [$task->getKey()], 'done' => ! $wasDone]);
         });
+    }
+
+    public function openNoteAssociation(int $taskId): void
+    {
+        $task = Task::query()->whereNull('order_id')->findOrFail($taskId);
+        Gate::forUser(auth()->user())->authorize('plan', [$task]);
+
+        $this->associatingNoteId = $task->getKey();
+        $this->noteWorkOrderSearch = '';
+        $this->noteWorkOrderId = null;
+        $this->noteDeliverableId = null;
+        $this->resetValidation();
+    }
+
+    public function selectNoteWorkOrder(int $workOrderId): void
+    {
+        $workOrder = WorkOrder::query()->findOrFail($workOrderId);
+        $this->noteWorkOrderId = $workOrder->getKey();
+        $this->noteWorkOrderSearch = trim(($workOrder->number ?? '').' · '.TitleCase::from($workOrder->displayName()), ' ·');
+        $this->noteDeliverableId = $workOrder->deliverables()->inWorkspace()->active()->orderBy('id')->value('id');
+    }
+
+    public function cancelNoteAssociation(): void
+    {
+        $this->reset('associatingNoteId', 'noteWorkOrderSearch', 'noteWorkOrderId', 'noteDeliverableId');
+        $this->resetValidation();
+    }
+
+    public function confirmNoteAssociation(): void
+    {
+        $this->validate([
+            'noteWorkOrderId' => ['required', 'integer', 'exists:work_orders,id'],
+            'noteDeliverableId' => ['required', 'integer'],
+        ], [
+            'noteWorkOrderId.required' => __('Select a work order.'),
+            'noteDeliverableId.required' => __('Select a deliverable.'),
+        ]);
+
+        $task = Task::query()->whereNull('order_id')->findOrFail($this->associatingNoteId);
+        $deliverable = Deliverable::query()
+            ->where('work_order_id', $this->noteWorkOrderId)
+            ->find($this->noteDeliverableId);
+
+        if ($deliverable === null) {
+            $this->addError('noteDeliverableId', __('Select a valid deliverable from the chosen work order.'));
+
+            return;
+        }
+
+        $this->attempt(function () use ($task, $deliverable): void {
+            Gate::forUser(auth()->user())->authorize('plan', [$task]);
+            $task->forceFill(['order_id' => $deliverable->getKey()])->save();
+            app(CompleteTask::class)($task->fresh('deliverable'), auth()->user());
+            $this->cancelNoteAssociation();
+            $this->dispatch('toast', message: __('Note associated and completed.'));
+        });
+    }
+
+    #[Computed]
+    public function associatingNote(): ?Task
+    {
+        return $this->associatingNoteId !== null ? Task::query()->find($this->associatingNoteId) : null;
+    }
+
+    /**
+     * @return Collection<int, WorkOrder>
+     */
+    #[Computed]
+    public function noteWorkOrderResults(): Collection
+    {
+        $term = trim($this->noteWorkOrderSearch);
+
+        return WorkOrder::query()
+            ->inWorkspace()
+            ->with('client')
+            ->when($term !== '', fn (Builder $query) => $query->where(fn (Builder $any) => $any
+                ->where('number', 'like', '%'.$term.'%')
+                ->orWhere('description', 'like', '%'.$term.'%')
+                ->orWhere('company_name', 'like', '%'.$term.'%')
+                ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', '%'.$term.'%'))))
+            ->latest('id')
+            ->limit(8)
+            ->get();
+    }
+
+    /**
+     * @return Collection<int, Deliverable>
+     */
+    #[Computed]
+    public function noteDeliverableOptions(): Collection
+    {
+        if ($this->noteWorkOrderId === null) {
+            return collect();
+        }
+
+        return Deliverable::query()
+            ->where('work_order_id', $this->noteWorkOrderId)
+            ->orderBy('id')
+            ->get(['id', 'task_name', 'status']);
     }
 
     /**
@@ -375,7 +489,7 @@ class PlanWeekPage extends Component
         $this->attempt(function () use ($taskIds): void {
             $done = [];
 
-            foreach (Task::query()->with('deliverable')->whereKey($taskIds)->get() as $task) {
+            foreach (Task::query()->with('deliverable')->whereKey($taskIds)->whereNotNull('order_id')->get() as $task) {
                 Gate::forUser(auth()->user())->authorize('plan', [$task]);
 
                 if (! $task->isDone()) {
@@ -442,7 +556,7 @@ class PlanWeekPage extends Component
      *
      * @return array{ok: bool}
      */
-    public function quickAdd(int $deliverableId, string $title, int $assigneeId, string $column): array
+    public function quickAdd(?int $deliverableId, string $title, int $assigneeId, string $column): array
     {
         $title = trim($title);
 
@@ -450,9 +564,37 @@ class PlanWeekPage extends Component
             return ['ok' => false];
         }
 
-        $deliverable = Deliverable::query()->findOrFail($deliverableId);
         $person = User::query()->findOrFail($assigneeId);
         $day = $column === PlanWeek::NEXT_WEEK ? $this->plan->nextWeek : CarbonImmutable::parse($column);
+
+        if ($deliverableId === null) {
+            return $this->attempt(function () use ($person, $day, $title): array {
+                if (! $this->canEditRow($person)) {
+                    throw new AuthorizationException;
+                }
+
+                $maxOrder = (int) Task::query()
+                    ->where('assignee_user_id', $person->getKey())
+                    ->where('scheduled_date', $day->toDateString())
+                    ->max('sort_order');
+
+                Task::create([
+                    'order_id' => null,
+                    'title' => $title,
+                    'status' => 'todo',
+                    'kind' => TaskKind::WORK,
+                    'assignee_user_id' => $person->getKey(),
+                    'scheduled_date' => $day->toDateString(),
+                    'sort_order' => $maxOrder + 1,
+                ]);
+
+                $this->dispatch('toast', message: __('Quick note added.'));
+
+                return ['ok' => true];
+            }) ?? ['ok' => false];
+        }
+
+        $deliverable = Deliverable::query()->findOrFail($deliverableId);
 
         return $this->attempt(function () use ($deliverable, $person, $day, $title): array {
             if (! $this->canEditRow($person)) {

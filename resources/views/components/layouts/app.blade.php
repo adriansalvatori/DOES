@@ -5,7 +5,7 @@
     $tabTitle = $title ?? ($currentCrumb !== null ? $currentCrumb['label'].' - '.config('app.name') : config('app.name'));
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-canvas text-zinc-800">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full overflow-hidden bg-canvas text-zinc-800">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -109,7 +109,7 @@
             document.body.classList.remove('is-booting');
         });
     "
-    class="is-booting h-full bg-canvas text-zinc-800 flex antialiased selection:bg-stone-200">
+    class="is-booting h-full overflow-hidden bg-canvas text-zinc-800 flex antialiased selection:bg-stone-200">
 
     <!-- Left Sidebar Navigation (Collapsible) -->
     <aside

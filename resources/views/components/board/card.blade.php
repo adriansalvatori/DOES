@@ -70,8 +70,19 @@
         </div>
     @endif
 
+    @if($lead !== 'task' && filled($workOrder?->description))
+        <p class="text-[11px] font-normal text-ink-3 truncate" title="{{ $workOrder->description }}">{{ $workOrder->description }}</p>
+    @endif
+
     @if($lead === 'task')
-        <x-orders.location :location="$location" />
+        @if($company !== '' || filled($location))
+            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                @if($company !== '')
+                    <span class="text-meta font-normal text-ink-2 truncate" data-card-client>{{ $company }}</span>
+                @endif
+                <x-orders.location :location="$location" />
+            </div>
+        @endif
     @else
         <p class="text-body text-ink-2 break-words">{{ $card->task_name }}</p>
     @endif

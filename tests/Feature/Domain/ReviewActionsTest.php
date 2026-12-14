@@ -20,6 +20,7 @@ use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\Hold;
 use App\Domain\Delivery\Models\Phase;
 use App\Domain\Delivery\Models\WorkOrder;
+use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Event;
 
@@ -69,11 +70,22 @@ class ReviewActionsTest extends DeliveryTestCase
         app(ApproveByReviewer::class)($this->deliverable(DeliverableStatus::IN_DESIGN), null, $this->reviewer());
     }
 
-    public function test_a_designer_who_is_not_the_reviewer_cannot_approve(): void
+    public function test_a_designer_can_approve_in_internal_review(): void
+    {
+        $designer = $this->designer();
+        $deliverable = $this->deliverable(DeliverableStatus::INTERNAL_REVIEW, ['assignee_id' => $designer->id]);
+
+        $approval = app(ApproveByReviewer::class)($deliverable, null, $designer);
+
+        $this->assertSame(ApprovalSource::MANAGER, $approval->source);
+        $this->assertSame($designer->id, $approval->approved_by);
+    }
+
+    public function test_sales_cannot_approve_in_internal_review(): void
     {
         $this->expectException(AuthorizationException::class);
 
-        app(ApproveByReviewer::class)($this->deliverable(DeliverableStatus::INTERNAL_REVIEW), null, $this->designer());
+        app(ApproveByReviewer::class)($this->deliverable(DeliverableStatus::INTERNAL_REVIEW), null, User::factory()->sales()->create());
     }
 
     public function test_requesting_changes_returns_the_work_to_design_and_resets_the_approval(): void

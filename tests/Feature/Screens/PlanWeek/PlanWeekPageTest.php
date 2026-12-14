@@ -374,4 +374,44 @@ class PlanWeekPageTest extends TestCase
         }
         $this->assertSame($small, $count());
     }
+
+    public function test_quick_note_can_be_created_with_yellow_background_and_associated_on_completion(): void
+    {
+        $ana = User::factory()->designer()->create(['name' => 'Ana']);
+        $deliverable = $this->ready(['assignee_id' => $ana->id, 'task_name' => 'Acrylic letters']);
+        $otherWo = WorkOrder::factory()->create();
+        $wrongDeliverable = $this->ready(['work_order_id' => $otherWo->id, 'task_name' => 'Wrong piece']);
+
+        $component = Livewire::actingAs($ana)->test(PlanWeekPage::class)
+            ->call('quickAdd', null, 'Call supplier about acrylic', $ana->id, '2026-11-24')
+            ->assertSee('Call supplier about acrylic')
+            ->assertSeeHtml('bg-amber-50');
+
+        $note = Task::whereNull('order_id')->where('title', 'Call supplier about acrylic')->firstOrFail();
+        $this->assertSame('2026-11-24', $note->scheduled_date?->toDateString());
+        $this->assertSame('todo', $note->status);
+
+        $component->call('toggleTask', $note->id)
+            ->assertSet('associatingNoteId', $note->id)
+            ->call('cancelNoteAssociation')
+            ->assertSet('associatingNoteId', null);
+
+        $this->assertNull($note->fresh()->order_id);
+        $this->assertSame('todo', $note->fresh()->status);
+
+        $component->call('openNoteAssociation', $note->id)
+            ->call('selectNoteWorkOrder', $deliverable->work_order_id)
+            ->set('noteDeliverableId', $wrongDeliverable->id)
+            ->call('confirmNoteAssociation')
+            ->assertHasErrors('noteDeliverableId')
+            ->set('noteDeliverableId', $deliverable->id)
+            ->call('confirmNoteAssociation')
+            ->assertHasNoErrors()
+            ->assertSet('associatingNoteId', null);
+
+        $note->refresh();
+        $this->assertSame($deliverable->id, $note->order_id);
+        $this->assertSame('done', $note->status);
+        $this->assertSame('Call supplier about acrylic', $note->title);
+    }
 }

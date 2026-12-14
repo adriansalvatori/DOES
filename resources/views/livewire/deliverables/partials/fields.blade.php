@@ -12,7 +12,19 @@
         <dl class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
             <div>
                 <dt class="text-meta text-ink-3">{{ __('Assignee') }}</dt>
-                <dd class="mt-0.5"><x-ui.person :person="$deliverable->assignee" size="sm" show-name /></dd>
+                <dd class="mt-0.5">
+                    @if($can['assign'] && ! $isClosed)
+                        <select class="ui-select" aria-label="{{ __('Assignee') }}" data-field="assignee" data-current="{{ $deliverable->assignee_id }}"
+                            @change="confirmChoice($event.target, @js(__('Assignee')), @js($deliverable->assignee?->name ?? __('(empty)')), 'changeAssignee')">
+                            <option value="" @selected($deliverable->assignee_id === null)>{{ __('(empty)') }}</option>
+                            @foreach($this->assignableUsers as $option)
+                                <option value="{{ $option->id }}" @selected($deliverable->assignee_id === $option->id)>{{ $option->name }}</option>
+                            @endforeach
+                        </select>
+                    @else
+                        <x-ui.person :person="$deliverable->assignee" size="sm" show-name />
+                    @endif
+                </dd>
             </div>
             <div>
                 <dt class="text-meta text-ink-3">{{ __('Reviewer') }}</dt>
