@@ -69,15 +69,16 @@ class BoardPageTest extends DeliveryTestCase
 
     public function test_a_blocked_card_shows_its_reason_to_managers_and_is_hidden_from_designers(): void
     {
-        $blocked = $this->deliverable(DeliverableStatus::IN_DESIGN, ['task_name' => 'Hidden banner']);
+        $designer = $this->designer();
+        $blocked = $this->deliverable(DeliverableStatus::IN_DESIGN, ['task_name' => 'Hidden banner', 'assignee_id' => $designer->id]);
         Block::factory()->create(['deliverable_id' => $blocked->id, 'reason' => BlockReason::MISSING_LOGO]);
-        $this->deliverable(DeliverableStatus::IN_DESIGN, ['task_name' => 'Visible banner']);
+        $this->deliverable(DeliverableStatus::IN_DESIGN, ['task_name' => 'Visible banner', 'assignee_id' => $designer->id]);
 
         Livewire::actingAs($this->manager())->test(BoardPage::class)
             ->assertSee('Hidden banner')
             ->assertSee('Blocked · Missing logo');
 
-        Livewire::actingAs($this->designer())->test(BoardPage::class)
+        Livewire::actingAs($designer)->test(BoardPage::class)
             ->assertDontSee('Hidden banner')
             ->assertDontSee('Blocked ·')
             ->assertSee('Visible banner');
@@ -425,5 +426,49 @@ class BoardPageTest extends DeliveryTestCase
         $this->assertStringContainsString('text-meta font-normal text-ink-2 truncate', $html);
         $this->assertStringContainsString('Exterior signage project', $html);
         $this->assertStringContainsString('overflow-x-auto overflow-y-hidden', $html);
+    }
+
+    public function test_designers_default_to_their_own_filter_and_manual_changes_persist_in_session(): void
+    {
+        $ana = $this->designer('Ana');
+        $bea = $this->designer('Bea', CoreStatus::CESAR_ORDERS_RECEIVED);
+        $lead = User::factory()->designer()->create(['name' => 'Lead', 'is_lead' => true]);
+
+        $this->deliverable(DeliverableStatus::READY, ['task_name' => 'Ana card', 'assignee_id' => $ana->id]);
+        $this->deliverable(DeliverableStatus::READY, ['task_name' => 'Bea card', 'assignee_id' => $bea->id]);
+
+        // Lead / manager still defaults to all designers.
+        Livewire::actingAs($lead)->test(BoardPage::class)
+            ->assertSet('designer', '')
+            ->assertSee('Ana card')
+            ->assertSee('Bea card');
+
+        // Designer defaults to themselves.
+        Livewire::actingAs($ana)->test(BoardPage::class)
+            ->assertSet('designer', (string) $ana->id)
+            ->assertSee('Ana card')
+            ->assertDontSee('Bea card')
+            // Manually switch to all designers; persists across visits.
+            ->set('designer', '')
+            ->assertDispatched('board-filters-changed');
+
+        Livewire::actingAs($ana)->test(BoardPage::class)
+            ->assertSet('designer', '')
+            ->assertSee('Ana card')
+            ->assertSee('Bea card')
+            // Manually switch to Bea; persists across visits.
+            ->set('designer', (string) $bea->id)
+            ->assertDispatched('board-filters-changed');
+
+        Livewire::actingAs($ana)->test(BoardPage::class)
+            ->assertSet('designer', (string) $bea->id)
+            ->assertSee('Bea card')
+            ->assertDontSee('Ana card');
+
+        // Another designer's session is independent and still defaults to themselves.
+        Livewire::actingAs($bea)->test(BoardPage::class)
+            ->assertSet('designer', (string) $bea->id)
+            ->assertSee('Bea card')
+            ->assertDontSee('Ana card');
     }
 }

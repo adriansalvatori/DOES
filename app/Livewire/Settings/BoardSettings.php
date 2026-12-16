@@ -21,7 +21,7 @@ class BoardSettings extends Component
 {
     public int $defaultWipLimit = 4;
 
-    public int $defaultColumnCap = 25;
+    public int $defaultColumnCap = BoardLimits::DEFAULT_COLUMN_CAP;
 
     /** @var array<string, string> Optional cap per status code, empty means the default. */
     public array $columnCaps = [];
@@ -53,8 +53,8 @@ class BoardSettings extends Component
     {
         $this->validate([
             'defaultWipLimit' => ['required', 'integer', 'min:1', 'max:50'],
-            'defaultColumnCap' => ['required', 'integer', 'min:5', 'max:200'],
-            'columnCaps.*' => ['nullable', 'integer', 'min:5', 'max:200'],
+            'defaultColumnCap' => ['required', 'integer', 'min:5', 'max:1000'],
+            'columnCaps.*' => ['nullable', 'integer', 'min:5', 'max:1000'],
             'columnNames.*' => ['required', 'string', 'max:100'],
         ], [], [
             'defaultWipLimit' => __('Default WIP limit'),

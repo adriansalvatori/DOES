@@ -10,7 +10,6 @@ use App\Domain\Delivery\Enums\HoldReason;
 use App\Domain\Delivery\Models\WorkflowLabel;
 use App\Livewire\Settings\ReasonsAndFlags;
 use App\Models\User;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
@@ -126,8 +125,10 @@ class ReasonsAndFlagsTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
         $flag = WorkflowLabel::where('kind', 'deliverable_flag')->first();
 
-        $this->expectException(ModelNotFoundException::class);
-        Livewire::test(ReasonsAndFlags::class)->set('kind', 'block_reason')->call('edit', $flag->id);
+        Livewire::test(ReasonsAndFlags::class)
+            ->set('kind', 'block_reason')
+            ->call('edit', $flag->id)
+            ->assertNotFound();
     }
 
     public function test_renders_in_both_languages_without_missing_keys_and_with_a_fixed_query_count(): void

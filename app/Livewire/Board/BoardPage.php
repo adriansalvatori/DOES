@@ -69,10 +69,17 @@ class BoardPage extends Component
 
     public function mount(): void
     {
-        abort_unless(auth()->user()?->active, 403);
+        $viewer = auth()->user();
+        abort_unless($viewer?->active, 403);
 
         $this->area = Area::tryFrom($this->area)?->value ?? Area::DESIGN->value;
         $this->groupBy = in_array($this->groupBy, ['work_order', 'designer', 'none'], true) ? $this->groupBy : 'work_order';
+
+        if ($this->designer === '') {
+            $default = ($viewer->isDesigner() && ! Roles::isManager($viewer)) ? (string) $viewer->getKey() : '';
+            $this->designer = (string) session($this->designerSessionKey($viewer), $default);
+        }
+
         $this->fingerprints = $this->currentFingerprints();
     }
 
@@ -81,6 +88,10 @@ class BoardPage extends Component
      */
     public function updated(string $property): void
     {
+        if ($property === 'designer' && auth()->check()) {
+            session([$this->designerSessionKey(auth()->user()) => $this->designer]);
+        }
+
         if (in_array(explode('.', $property)[0], ['designer', 'company', 'flags', 'search', 'groupBy'], true)) {
             $this->dispatch('board-filters-changed', filters: [
                 'assigneeId' => $this->assigneeId,
@@ -90,6 +101,11 @@ class BoardPage extends Component
                 'groupBy' => $this->effectiveGroupBy(),
             ]);
         }
+    }
+
+    private function designerSessionKey(User $viewer): string
+    {
+        return 'board.designer.'.$viewer->getKey();
     }
 
     /**

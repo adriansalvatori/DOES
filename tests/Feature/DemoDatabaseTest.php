@@ -122,7 +122,7 @@ class DemoDatabaseTest extends TestCase
             auth()->logout();
 
             $response = $this->get(route('demo.direct-login', ['role' => $roleKey]));
-            $response->assertRedirect(route('dashboard'));
+            $response->assertRedirect(route('today'));
             $response->assertSessionHas('is_demo', true);
             $response->assertCookie('kudos_demo_mode', '1');
 

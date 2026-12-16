@@ -54,8 +54,8 @@ class BoardSettingsTest extends TestCase
         $limits = app(BoardLimits::class);
 
         $this->assertSame(4, $limits->defaultWipLimit());
-        $this->assertSame(25, $limits->defaultColumnCap());
-        $this->assertSame(25, $limits->columnCap(DeliverableStatus::IN_DESIGN));
+        $this->assertSame(BoardLimits::DEFAULT_COLUMN_CAP, $limits->defaultColumnCap());
+        $this->assertSame(BoardLimits::DEFAULT_COLUMN_CAP, $limits->columnCap(DeliverableStatus::IN_DESIGN));
     }
 
     public function test_limits_are_saved_and_read_back(): void
@@ -86,7 +86,7 @@ class BoardSettingsTest extends TestCase
         Livewire::test(BoardSettings::class)
             ->set('defaultWipLimit', 0)
             ->set('defaultColumnCap', 1)
-            ->set('columnCaps.done', '500')
+            ->set('columnCaps.done', '1500')
             ->call('save')
             ->assertHasErrors(['defaultWipLimit', 'defaultColumnCap', 'columnCaps.done']);
 
