@@ -99,6 +99,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/media/{media}/file', [MediaController::class, 'file'])->name('media.file');
     Route::get('/media/{media}/thumbnail', [MediaController::class, 'thumbnail'])->name('media.thumbnail');
+    Route::get('/work-orders/{workOrder}/attachments/download', [MediaController::class, 'downloadWorkOrder'])->name('work-orders.attachments.download');
 
     Route::get('/trello-attachment-proxy', function (Request $request) {
         $url = $request->query('url');

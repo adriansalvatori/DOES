@@ -6,9 +6,11 @@ use App\Application\Delivery\Actions\AddDeliverable;
 use App\Application\Delivery\Actions\AddPhase;
 use App\Application\Delivery\Actions\ApproveAllInClientReview;
 use App\Application\Delivery\Actions\AssignDeliverable;
+use App\Application\Delivery\Actions\AttachUploadedFile;
 use App\Application\Delivery\Actions\LogReceipt;
 use App\Application\Delivery\Actions\ResolveAlert;
 use App\Application\Delivery\Actions\SendBatchToClient;
+use App\Application\Delivery\Actions\StartFileUpload;
 use App\Application\Delivery\Actions\UpdateWorkOrderDetails;
 use App\Application\Delivery\Actions\UpdateWorkOrderOverviewFields;
 use App\Application\Delivery\Data\WorkOrderPage;
@@ -23,6 +25,8 @@ use App\Domain\Delivery\Models\Phase;
 use App\Domain\Delivery\Models\WorkOrder;
 use App\Domain\Delivery\Support\Roles;
 use App\Models\Client;
+use App\Models\Media;
+use App\Models\OrderComment;
 use App\Models\User;
 use App\Support\TitleCase;
 use Carbon\CarbonImmutable;
@@ -59,8 +63,90 @@ class WorkOrderShow extends Component
     public function refreshAfterPanelChange(int $deliverableId): void
     {
         if (Deliverable::query()->withTrashed()->whereKey($deliverableId)->where('work_order_id', $this->workOrder->getKey())->exists()) {
-            unset($this->page);
+            unset($this->page, $this->activityFeed);
         }
+    }
+
+    /**
+     * Chronological feed of grouped deliverable attachments and comments across all deliverables in this work order.
+     *
+     * @return array{items: Collection<int, array<string, mixed>>, files: Collection<int, Media>, commentsCount: int, attachmentsCount: int}
+     */
+    #[Computed]
+    public function activityFeed(): array
+    {
+        $deliverables = collect($this->page->groups)
+            ->flatMap(fn ($group) => $group->deliverables)
+            ->when($this->hidesBlocked, fn (Collection $items) => $items->reject(fn (Deliverable $each) => $each->openBlock !== null));
+
+        if ($deliverables->isEmpty()) {
+            return [
+                'items' => collect(),
+                'files' => collect(),
+                'commentsCount' => 0,
+                'attachmentsCount' => 0,
+            ];
+        }
+
+        $names = $deliverables->pluck('task_name', 'id');
+        $ids = $names->keys()->all();
+
+        $comments = OrderComment::query()
+            ->with('user')
+            ->whereIn('order_id', $ids)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $files = Media::query()
+            ->whereIn('order_id', $ids)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $commentItems = $comments->map(fn (OrderComment $comment): array => [
+            'kind' => 'comment',
+            'id' => $comment->id,
+            'deliverableId' => $comment->order_id,
+            'deliverableName' => (string) ($names[$comment->order_id] ?? ''),
+            'timestamp' => $comment->created_at?->getTimestamp() ?? 0,
+            'model' => $comment,
+        ]);
+
+        $attachmentGroups = $files
+            ->groupBy('order_id')
+            ->map(function (Collection $group, int|string $deliverableId) use ($names): array {
+                /** @var Media $first */
+                $first = $group->first();
+                /** @var Media $last */
+                $last = $group->last();
+
+                return [
+                    'kind' => 'attachments',
+                    'id' => (int) $deliverableId,
+                    'deliverableId' => (int) $deliverableId,
+                    'deliverableName' => (string) ($names[$deliverableId] ?? ''),
+                    'timestamp' => $first->created_at?->getTimestamp() ?? 0,
+                    'firstAt' => $first->created_at,
+                    'lastAt' => $last->created_at,
+                    'files' => $group->values(),
+                ];
+            });
+
+        $items = $commentItems
+            ->concat($attachmentGroups->values())
+            ->sortBy([
+                ['timestamp', 'asc'],
+                ['id', 'asc'],
+            ])
+            ->values();
+
+        return [
+            'items' => $items,
+            'files' => $files,
+            'commentsCount' => $comments->count(),
+            'attachmentsCount' => $files->count(),
+        ];
     }
 
     /**
@@ -264,6 +350,43 @@ class WorkOrderShow extends Component
                 $this->dispatch('deliverable-changed', deliverableId: $deliverable->getKey());
                 $this->dispatch('toast', message: __('Designer changed.'));
             }
+        });
+    }
+
+    /**
+     * Opens a resumable Drive upload session for one deliverable of this work order.
+     *
+     * @return array{url: string}|null
+     */
+    public function prepareUpload(int $deliverableId, string $name, string $mimeType, int $size): ?array
+    {
+        $url = null;
+        $origin = request()->headers->get('Origin') ?? request()->getSchemeAndHttpHost();
+
+        $this->attempt(function () use ($deliverableId, $name, $mimeType, $size, $origin, &$url): void {
+            $deliverable = Deliverable::query()
+                ->where('work_order_id', $this->workOrder->getKey())
+                ->findOrFail($deliverableId);
+
+            $url = app(StartFileUpload::class)($deliverable, $name, $mimeType, $size, Auth::user(), $origin);
+        });
+
+        return $url === null ? null : ['url' => $url];
+    }
+
+    /**
+     * Records a file the browser finished uploading to Drive for one deliverable of this work order.
+     */
+    public function finishUpload(int $deliverableId, string $driveFileId): void
+    {
+        $this->attempt(function () use ($deliverableId, $driveFileId): void {
+            $deliverable = Deliverable::query()
+                ->where('work_order_id', $this->workOrder->getKey())
+                ->findOrFail($deliverableId);
+
+            app(AttachUploadedFile::class)($deliverable, $driveFileId, Auth::user());
+            unset($this->page, $this->activityFeed);
+            $this->dispatch('toast', message: __('File attached.'));
         });
     }
 

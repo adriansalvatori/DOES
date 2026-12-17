@@ -6,6 +6,11 @@
     $contactName = \App\Support\TitleCase::from($workOrder->contact?->name);
     $isPhased = $workOrder->phases->isNotEmpty();
     $reviewer = $this->reviewerName;
+    $attachDeliverables = collect($page->groups)
+        ->flatMap(fn ($group) => $group->deliverables)
+        ->when($this->hidesBlocked, fn ($items) => $items->reject(fn ($each) => $each->openBlock !== null))
+        ->values();
+    $defaultAttachDeliverableId = $attachDeliverables->first()?->id ?? '';
 @endphp
 <div class="h-full flex flex-col gap-4 min-h-0 overflow-y-auto custom-vertical-scrollbar pb-6"
      x-data="{
@@ -14,8 +19,48 @@
         receive: { method: '{{ $workOrder->fulfillment_method?->value ?? 'delivery' }}', date: '{{ now()->toDateString() }}', note: '' },
         piece: { name: '', size: '', material: '', quantity: '', phaseId: '', assigneeId: '{{ $workOrder->assignee_id ?? '' }}' },
         phase: { name: '', date: '' },
+        attach: { deliverableId: '{{ $defaultAttachDeliverableId }}', uploading: '', progress: 0, error: '' },
         open(kind) { this.dialog = kind; },
         close() { this.dialog = null; },
+        async uploadFiles(input) {
+            if (! this.attach.deliverableId) { return; }
+            this.attach.error = '';
+            for (const file of Array.from(input.files || [])) {
+                this.attach.uploading = file.name;
+                this.attach.progress = 0;
+                const session = await $wire.prepareUpload(Number(this.attach.deliverableId), file.name, file.type || 'application/octet-stream', file.size);
+                if (! session || ! session.url) {
+                    this.attach.error = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
+                    break;
+                }
+                try {
+                    const driveFileId = await new Promise((resolve, reject) => {
+                        const request = new XMLHttpRequest();
+                        request.open('PUT', session.url);
+                        request.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+                        request.upload.onprogress = (event) => { this.attach.progress = event.lengthComputable ? Math.round(event.loaded / event.total * 100) : 0; };
+                        request.onload = () => {
+                            try {
+                                const id = JSON.parse(request.responseText).id;
+                                request.status < 300 && id ? resolve(id) : reject(new Error('upload'));
+                            } catch (error) {
+                                reject(error);
+                            }
+                        };
+                        request.onerror = () => reject(new Error('upload'));
+                        request.send(file);
+                    });
+                    await $wire.finishUpload(Number(this.attach.deliverableId), driveFileId);
+                } catch (error) {
+                    this.attach.error = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
+                    break;
+                }
+            }
+            this.attach.uploading = '';
+            this.attach.progress = 0;
+            input.value = '';
+            if (! this.attach.error) { this.close(); }
+        },
         editing: false,
         saving: false,
         original: {{ \Illuminate\Support\Js::from([
@@ -85,60 +130,77 @@
             this.editing = false;
         },
      }">
-    <x-ui.page-header :title="$clientName ?: __('No client')" :subtitle="__('Work order')">
-        <x-slot:actions>
+    <header class="shrink-0 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-body text-ink-3">{{ __('Work order') }}</p>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
             <a href="{{ route('work-orders.index') }}" wire:navigate class="ui-btn ui-btn-ghost">{{ __('All work orders') }}</a>
             @if($this->canEdit)
                 <button type="button" class="ui-btn ui-btn-secondary" x-on:click="startEdit()" x-show="! editing">{{ __('Edit details') }}</button>
             @endif
-            <button type="button" class="ui-btn ui-btn-secondary" x-on:click="open('phase')">{{ __('Add phase') }}</button>
-            <button type="button" class="ui-btn ui-btn-secondary" x-on:click="open('piece')">{{ __('Add deliverable') }}</button>
             @if($this->canLogReceipt)
                 <button type="button" class="ui-btn ui-btn-secondary" x-on:click="open('receive')" @disabled($this->waitingForReceiptCount === 0)>{{ __('Confirm all received') }}</button>
             @endif
             <button type="button" class="ui-btn ui-btn-primary" x-on:click="open('approve')" @disabled($this->waitingForClientCount === 0)>{{ __('Approve all') }}</button>
-        </x-slot:actions>
-        <x-slot:toolbar>
-            <x-wo-badge :number="$workOrder->number" />
-            <x-orders.location :location="$locationName" />
-            <x-work-orders.promise :date="$workOrder->promised_date" :health="$page->health" />
-        </x-slot:toolbar>
-    </x-ui.page-header>
+        </div>
+    </header>
 
     {{-- Record data: read view and manager edit form. --}}
-    <section class="ui-card p-4">
-        <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" x-show="! editing">
-            <div class="sm:col-span-2 lg:col-span-4"><dt class="ui-label">{{ __('Description') }}</dt><dd class="text-body text-ink" data-wo-description>{{ $workOrder->description ?: '—' }}</dd></div>
-            <div><dt class="ui-label">{{ __('Contact') }}</dt><dd class="text-body text-ink">{{ $contactName ?: '—' }}</dd></div>
-            <div><dt class="ui-label">{{ __('Estimate / invoice') }}</dt><dd class="text-body text-ink">{{ $workOrder->estimate_invoice_number ?: '—' }}</dd></div>
-            <div><dt class="ui-label">{{ __('Fulfillment method') }}</dt><dd class="text-body text-ink">{{ $workOrder->fulfillment_method?->label() ?? '—' }}</dd></div>
-            <div>
-                <dt class="ui-label">{{ __('Promised date') }}</dt>
-                <dd class="text-body text-ink">
-                    @if($isPhased)
-                        <ul class="space-y-0.5">
-                            @foreach($workOrder->phases as $phase)
-                                <li class="tabular-nums">{{ $phase->name }} · {{ $phase->promised_date?->translatedFormat('j M') ?? '—' }}</li>
-                            @endforeach
-                        </ul>
-                    @else
-                        {{ $workOrder->promised_date?->translatedFormat('j M Y') ?? '—' }}
-                    @endif
-                </dd>
+    <section class="ui-card p-5 sm:p-6">
+        <div class="grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-8" x-show="! editing">
+            {{-- Left: primary identity (WO, company name, description, contact). --}}
+            <div class="min-w-0 space-y-4 lg:col-span-7">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <x-wo-badge :number="$workOrder->number" />
+                    <x-orders.location :location="$locationName" />
+                </div>
+                <div class="space-y-1.5">
+                    <h1 class="text-title font-semibold tracking-tight text-ink text-balance">{{ $clientName ?: __('No client') }}</h1>
+                    <p class="text-body leading-relaxed text-ink-2" data-wo-description>{{ $workOrder->description ?: '—' }}</p>
+                </div>
+                <div class="pt-1">
+                    <span class="ui-label">{{ __('Contact') }}</span>
+                    <p class="text-body font-medium text-ink">{{ $contactName ?: '—' }}</p>
+                </div>
             </div>
-            @if($this->portalUrl)
-                <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center gap-2">
-                    <dt class="ui-label !mb-0">{{ __('Client portal') }}</dt>
-                    <dd class="flex items-center gap-2">
-                        <a href="{{ $this->portalUrl }}" target="_blank" rel="noopener" class="text-body text-ink underline truncate">{{ __('Open client portal') }}</a>
-                        <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" x-data="{ copied: false }"
-                            x-on:click="navigator.clipboard.writeText(@js($this->portalUrl)); copied = true; setTimeout(() => copied = false, 2000)">
-                            <span x-show="! copied">{{ __('Copy link') }}</span><span x-show="copied" x-cloak>{{ __('Copied') }}</span>
-                        </button>
+
+            {{-- Right: secondary metadata (estimate/invoice, fulfillment, promised date, portal). --}}
+            <dl class="grid grid-cols-2 gap-x-8 gap-y-4 border-t border-line pt-5 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+                <div>
+                    <dt class="ui-label">{{ __('Estimate / invoice') }}</dt>
+                    <dd class="text-body text-ink">{{ $workOrder->estimate_invoice_number ?: '—' }}</dd>
+                </div>
+                <div>
+                    <dt class="ui-label">{{ __('Fulfillment method') }}</dt>
+                    <dd class="text-body text-ink">{{ $workOrder->fulfillment_method?->label() ?? '—' }}</dd>
+                </div>
+                <div>
+                    <dt class="ui-label">{{ __('Promised date') }}</dt>
+                    <dd class="text-body text-ink">
+                        @if($isPhased)
+                            <ul class="space-y-0.5">
+                                @foreach($workOrder->phases as $phase)
+                                    <li class="tabular-nums">{{ $phase->name }} · {{ $phase->promised_date?->translatedFormat('j M') ?? '—' }}</li>
+                                @endforeach
+                            </ul>
+                        @else
+                            <x-work-orders.promise :date="$workOrder->promised_date" :health="$page->health" />
+                        @endif
                     </dd>
                 </div>
-            @endif
-        </dl>
+                @if($this->portalUrl)
+                    <div>
+                        <dt class="ui-label">{{ __('Client portal') }}</dt>
+                        <dd class="flex flex-wrap items-center gap-2">
+                            <a href="{{ $this->portalUrl }}" target="_blank" rel="noopener" class="text-body text-ink underline truncate">{{ __('Open client portal') }}</a>
+                            <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" x-data="{ copied: false }"
+                                x-on:click="navigator.clipboard.writeText(@js($this->portalUrl)); copied = true; setTimeout(() => copied = false, 2000)">
+                                <span x-show="! copied">{{ __('Copy link') }}</span><span x-show="copied" x-cloak>{{ __('Copied') }}</span>
+                            </button>
+                        </dd>
+                    </div>
+                @endif
+            </dl>
+        </div>
 
         <form x-show="editing" x-cloak x-on:submit.prevent="save()" class="space-y-4" style="display: none;">
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -215,8 +277,22 @@
         </section>
     @endif
 
-    {{-- One section per phase (or one implicit batch). --}}
-    @foreach($page->groups as $group)
+    @php
+        $activity = $this->activityFeed;
+    @endphp
+    <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
+        {{-- Left: Deliverables (one section per phase or one implicit batch). --}}
+        <div class="min-w-0 space-y-4">
+            @if($isPhased || empty($page->groups))
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <h2 class="text-row font-semibold text-ink">{{ __('Deliverables') }}</h2>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" x-on:click="open('phase')">{{ __('Add phase') }}</button>
+                        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" x-on:click="open('piece')">{{ __('Add deliverable') }}</button>
+                    </div>
+                </div>
+            @endif
+            @foreach($page->groups as $group)
         @php
             $phase = $group->phase;
             $readiness = $group->readiness;
@@ -241,16 +317,11 @@
                     @endunless
                     <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" wire:click="sendToClient({{ $phase?->id ?? 'null' }})" wire:loading.attr="disabled" @disabled(! $readiness->ready)>{{ __('Send to client') }}</button>
                 @endif
+                @if(! $isPhased && $loop->first)
+                    <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" x-on:click="open('phase')">{{ __('Add phase') }}</button>
+                    <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" x-on:click="open('piece')">{{ __('Add deliverable') }}</button>
+                @endif
             </div>
-            @if($canSend && $readiness->ready && $leftBehind->isNotEmpty())
-                <p class="border-b border-line bg-sunken px-4 py-2 text-meta text-ink-2">
-                    {{ __('Staying behind:') }} {{ $leftBehind->pluck('task_name')->implode(', ') }}
-                </p>
-            @elseif($canSend && ! $readiness->ready && $leftBehind->isNotEmpty())
-                <p class="border-b border-line bg-sunken px-4 py-2 text-meta text-ink-2">
-                    {{ __('Not ready yet:') }} {{ $leftBehind->pluck('task_name')->implode(', ') }}
-                </p>
-            @endif
             @if($shown->isEmpty())
                 <p class="px-4 py-4 text-body text-ink-3">{{ __('No deliverables yet.') }}</p>
             @else
@@ -298,6 +369,76 @@
             @endif
         </section>
     @endforeach
+        </div>
+
+        {{-- Right: Chronological Attachments & Comments across all deliverables. --}}
+        @php
+            $downloadableFilesCount = $activity['files']->filter(fn ($file) => ! $file->isLink() && $file->drive_file_id)->count();
+        @endphp
+        <section class="ui-card min-w-0" aria-label="{{ __('Attachments & Comments') }}">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <h2 class="text-row font-semibold text-ink">{{ __('Attachments & Comments') }}</h2>
+                    <x-ui.activity-counts :comments="$activity['commentsCount']" :attachments="$activity['attachmentsCount']" />
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" x-on:click="open('attach')" @disabled($attachDeliverables->isEmpty())>
+                        <x-lucide-paperclip class="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{{ __('Attach file') }}</span>
+                    </button>
+                    <a href="{{ route('work-orders.attachments.download', $workOrder) }}"
+                       @if($downloadableFilesCount === 0) aria-disabled="true" tabindex="-1" onclick="return false;" @endif
+                       @class(['ui-btn ui-btn-secondary ui-btn-sm', 'pointer-events-none opacity-45' => $downloadableFilesCount === 0])>
+                        <x-lucide-download class="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{{ __('Download all') }}</span>
+                    </a>
+                </div>
+            </div>
+            @if($activity['items']->isEmpty())
+                <p class="px-4 py-4 text-body text-ink-3">{{ __('No attachments or comments yet.') }}</p>
+            @else
+                <ul class="divide-y divide-line">
+                    @foreach($activity['items'] as $item)
+                        <li class="px-4 py-3" wire:key="activity-{{ $item['kind'] }}-{{ $item['id'] }}">
+                            @if($item['kind'] === 'comment')
+                                @php($comment = $item['model'])
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-meta text-ink-3">
+                                    <div class="flex min-w-0 flex-wrap items-center gap-2">
+                                        <button type="button"
+                                            class="max-w-[14rem] truncate rounded-control bg-sunken px-1.5 py-0.5 text-meta font-medium text-ink-2 transition hover:text-ink"
+                                            x-on:click="$dispatch('open-deliverable', { deliverableId: {{ $item['deliverableId'] }} })">
+                                            {{ $item['deliverableName'] }}
+                                        </button>
+                                        <span class="font-medium text-ink-2">{{ $comment->display_author_name }}</span>
+                                    </div>
+                                    <span class="tabular-nums">{{ $comment->created_at?->translatedFormat('j M Y, H:i') }}</span>
+                                </div>
+                                <div class="ui-markdown mt-1.5 text-body text-ink" data-comment-body>{{ \App\Support\CommentMarkdown::toHtml($comment->body) }}</div>
+                            @else
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-meta text-ink-3">
+                                    <div class="flex min-w-0 flex-wrap items-center gap-2">
+                                        <button type="button"
+                                            class="max-w-[14rem] truncate rounded-control bg-sunken px-1.5 py-0.5 text-meta font-medium text-ink-2 transition hover:text-ink"
+                                            x-on:click="$dispatch('open-deliverable', { deliverableId: {{ $item['deliverableId'] }} })">
+                                            {{ $item['deliverableName'] }}
+                                        </button>
+                                        <span class="tabular-nums">{{ trans_choice(':count file|:count files', $item['files']->count(), ['count' => $item['files']->count()]) }}</span>
+                                    </div>
+                                    <span class="tabular-nums">{{ $item['lastAt']?->translatedFormat('j M Y, H:i') }}</span>
+                                </div>
+                                <div class="mt-2.5 grid grid-cols-4 gap-2.5 sm:grid-cols-5">
+                                    @foreach($item['files'] as $file)
+                                        <x-media.tile :file="$file" caption wire:key="activity-file-{{ $file->id }}" />
+                                    @endforeach
+                                </div>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+                <x-media.viewer :files="$activity['files']" />
+            @endif
+        </section>
+    </div>
 
     {{-- One shared dialog for every action. --}}
     <div x-show="dialog" x-cloak style="display: none;" x-on:keydown.escape.window="close()" class="fixed inset-0 z-[500] flex items-center justify-center bg-black/40 p-4">
@@ -377,6 +518,31 @@
                         <button type="button" class="ui-btn ui-btn-ghost" x-on:click="close()">{{ __('Cancel') }}</button>
                         <button type="button" class="ui-btn ui-btn-primary" x-bind:disabled="phase.name.trim() === ''"
                             x-on:click="$wire.addPhase(phase.name, phase.date).then(() => { phase = { name: '', date: '' }; close(); })">{{ __('Add phase') }}</button>
+                    </div>
+                </div>
+            </template>
+            <template x-if="dialog === 'attach'">
+                <div class="space-y-3">
+                    <h3 class="text-row font-semibold text-ink">{{ __('Attach file') }}</h3>
+                    <label class="block"><span class="ui-label">{{ __('Deliverable') }}</span>
+                        <select x-model="attach.deliverableId" class="ui-select">
+                            @foreach($attachDeliverables as $option)
+                                <option value="{{ $option->id }}">{{ $option->task_name }}</option>
+                            @endforeach
+                        </select></label>
+                    <div>
+                        <label class="ui-btn ui-btn-secondary w-full justify-center cursor-pointer" :class="{ 'opacity-60 pointer-events-none': attach.uploading !== '' || ! attach.deliverableId }">
+                            <x-lucide-paperclip class="h-4 w-4" aria-hidden="true" />
+                            <span>{{ __('Attach file') }}</span>
+                            <input type="file" multiple class="sr-only" @change="uploadFiles($event.target)" :disabled="attach.uploading !== '' || ! attach.deliverableId">
+                        </label>
+                    </div>
+                    <div x-show="attach.uploading !== ''" x-cloak class="rounded-card border border-line px-3 py-2 text-body text-ink-2" role="status">
+                        <span x-text="attach.uploading"></span> <span class="tabular-nums text-ink-3" x-text="attach.progress + '%'"></span>
+                    </div>
+                    <p x-show="attach.error !== ''" x-cloak x-text="attach.error" class="text-body text-danger" role="alert"></p>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" class="ui-btn ui-btn-ghost" x-on:click="close()">{{ __('Close') }}</button>
                     </div>
                 </div>
             </template>

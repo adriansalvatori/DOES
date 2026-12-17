@@ -16,6 +16,8 @@ use App\Domain\Delivery\Models\Receipt;
 use App\Domain\Delivery\Models\WorkOrder;
 use App\Livewire\WorkOrders\WorkOrderShow;
 use App\Models\Client;
+use App\Models\Media;
+use App\Models\OrderComment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -137,12 +139,13 @@ class WorkOrderShowTest extends TestCase
         $admin = User::factory()->admin()->create();
 
         $component = Livewire::actingAs($admin)->test(WorkOrderShow::class, ['workOrder' => $workOrder])
-            ->assertSee('1/2')->assertSee('Not ready yet:')->assertSee('Still designing');
+            ->assertSee('1/2')
+            ->assertDontSee('Not ready yet:');
         $this->assertMatchesRegularExpression('/disabled(?!")/', $this->sendButtonHtml($component->html()));
 
         $this->reviewerApproval(Deliverable::where('task_name', 'Waiting piece')->first());
         $component = Livewire::actingAs($admin)->test(WorkOrderShow::class, ['workOrder' => $workOrder])
-            ->assertSee('Staying behind:')->assertSee('Still designing');
+            ->assertDontSee('Staying behind:');
         $this->assertDoesNotMatchRegularExpression('/disabled(?!")/', $this->sendButtonHtml($component->html()));
     }
 
@@ -403,5 +406,67 @@ class WorkOrderShowTest extends TestCase
 
         $created = $workOrder->deliverables()->where('task_name', 'New banner')->firstOrFail();
         $this->assertSame($ana->id, $created->assignee_id);
+    }
+
+    public function test_attachments_and_comments_from_deliverables_render_in_chronological_order(): void
+    {
+        $admin = User::factory()->admin()->create(['name' => 'Manager']);
+        $workOrder = $this->workOrder();
+        $first = $this->piece($workOrder, DeliverableStatus::IN_DESIGN, ['task_name' => 'Menu board']);
+        $second = $this->piece($workOrder, DeliverableStatus::IN_DESIGN, ['task_name' => 'Window decal']);
+
+        OrderComment::query()->create([
+            'order_id' => $first->id,
+            'user_id' => $admin->id,
+            'author_name' => 'Manager',
+            'body' => 'First comment',
+            'created_at' => Carbon::parse('2026-10-01 09:00:00'),
+        ]);
+
+        Media::query()->create([
+            'order_id' => $second->id,
+            'kind' => Media::KIND_FILE,
+            'name' => 'logo-proof.pdf',
+            'mime_type' => 'application/pdf',
+            'drive_file_id' => 'drive-123',
+            'uploader_name' => 'Manager',
+            'created_at' => Carbon::parse('2026-10-01 10:00:00'),
+        ]);
+
+        Media::query()->create([
+            'order_id' => $second->id,
+            'kind' => Media::KIND_FILE,
+            'name' => 'logo-proof-v2.png',
+            'mime_type' => 'image/png',
+            'drive_file_id' => 'drive-124',
+            'uploader_name' => 'Manager',
+            'created_at' => Carbon::parse('2026-10-01 10:05:00'),
+        ]);
+
+        OrderComment::query()->create([
+            'order_id' => $second->id,
+            'user_id' => $admin->id,
+            'author_name' => 'Manager',
+            'body' => 'Latest comment',
+            'created_at' => Carbon::parse('2026-10-01 11:00:00'),
+        ]);
+
+        Livewire::actingAs($admin)->test(WorkOrderShow::class, ['workOrder' => $workOrder])
+            ->assertSee('Attachments & Comments')
+            ->assertSee('Attach file')
+            ->assertSee('Download all')
+            ->assertSee('2 files')
+            ->assertSeeInOrder(['First comment', 'logo-proof.pdf', 'logo-proof-v2.png', 'Latest comment']);
+    }
+
+    public function test_download_all_attachments_returns_not_found_when_work_order_has_no_files(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $workOrder = $this->workOrder();
+        $this->piece($workOrder, DeliverableStatus::IN_DESIGN);
+
+        $this->actingAs($admin)
+            ->get(route('work-orders.attachments.download', $workOrder))
+            ->assertNotFound();
     }
 }
