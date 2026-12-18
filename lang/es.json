@@ -3654,5 +3654,9 @@
     "Task date updated.": "Fecha de tarea actualizada.",
     "Task deleted.": "Tarea eliminada.",
     "Tasks pending planned date": "Tareas pendientes de fecha planificada",
-    "Write a note or search WO…": "Escribe una nota o busca una WO…"
+    "Write a note or search WO…": "Escribe una nota o busca una WO…",
+    "Create & send to production": "Crear y enviar a producción",
+    "Not needed when sending directly to production.": "No es necesario al enviar directo a producción.",
+    "Send directly to production": "Enviar directo a producción",
+    "Starts directly in Production Queue (skips design and client review).": "Inicia directamente en Cola de Producción (omite diseño y revisión del cliente)."
 }

@@ -17,6 +17,11 @@ class DeliverablePolicy
         return $this->isStaff($user);
     }
 
+    public function sendDirectToProduction(User $user): bool
+    {
+        return Roles::isManager($user);
+    }
+
     public function addDeliverable(User $user): bool
     {
         return $this->isStaff($user);

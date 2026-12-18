@@ -62,12 +62,20 @@ class WorkOrderShowTest extends TestCase
     {
         $client = Client::create(['name' => 'TALPA']);
         $location = $client->locations()->create(['name' => 'MARIETTA', 'address' => '1 Main St']);
-        $workOrder = WorkOrder::factory()->create(['number' => 'WO 15741', 'client_id' => $client->id, 'client_location_id' => $location->id, 'estimate_invoice_number' => 'EST-4821', 'fulfillment_method' => FulfillmentMethod::INSTALLATION]);
+        $workOrder = WorkOrder::factory()->create([
+            'number' => 'WO 15741',
+            'client_id' => $client->id,
+            'client_location_id' => $location->id,
+            'estimate_invoice_number' => 'EST-4821',
+            'fulfillment_method' => FulfillmentMethod::INSTALLATION,
+            'created_at' => '2026-04-10 14:30:00',
+        ]);
         $this->piece($workOrder, DeliverableStatus::IN_DESIGN, ['task_name' => 'Top sign']);
 
         foreach (['admin', 'coordinator', 'designer', 'sales', 'customerService'] as $role) {
             $this->actingAs(User::factory()->{$role}()->create())->get(route('work-orders.show', $workOrder))
                 ->assertOk()->assertSee('WO 15741')->assertSee('Talpa')->assertSee('Marietta')->assertSee('EST-4821')->assertSee('Installation')->assertSee('Top sign')
+                ->assertSee('10 Apr 2026')
                 ->assertSee('Open client portal');
         }
     }

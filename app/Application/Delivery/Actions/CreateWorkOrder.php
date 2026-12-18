@@ -4,6 +4,7 @@ namespace App\Application\Delivery\Actions;
 
 use App\Application\Delivery\Actions\Concerns\AuthorizesActor;
 use App\Contracts\WorkOrderNumberGenerator;
+use App\Domain\Delivery\Enums\DeliverableStatus;
 use App\Domain\Delivery\Events\DeliverableUrgent;
 use App\Domain\Delivery\Events\WorkOrderCreated;
 use App\Domain\Delivery\Exceptions\WorkflowException;
@@ -32,12 +33,18 @@ class CreateWorkOrder
     {
         $this->authorizeActor($actor, 'createWorkOrder', Deliverable::class);
 
+        if ($data->directToProduction) {
+            $this->authorizeActor($actor, 'sendDirectToProduction', Deliverable::class);
+        }
+
         if ($data->deliverables === []) {
             throw WorkflowException::refused('Add at least one deliverable.');
         }
 
         $workOrder = DB::transaction(function () use ($data, $actor): WorkOrder {
             $number = $this->resolveNumber($data);
+            $assigneeId = $data->directToProduction ? null : $data->assigneeId;
+            $initialStatus = $data->directToProduction ? DeliverableStatus::PRODUCTION_QUEUE : DeliverableStatus::INTAKE;
 
             $workOrder = WorkOrder::create([
                 'number' => $number,
@@ -45,7 +52,7 @@ class CreateWorkOrder
                 'company_name' => $this->companyNameFor($data),
                 'client_location_id' => $data->clientLocationId,
                 'contact_id' => $data->contactId,
-                'assignee_id' => $data->assigneeId,
+                'assignee_id' => $assigneeId,
                 'description' => $data->description,
                 'estimate_invoice_number' => $data->estimateInvoiceNumber,
                 'promised_date' => $data->promisedDate?->toDateString(),
@@ -68,16 +75,18 @@ class CreateWorkOrder
                     quantity: $item['quantity'] ?? null,
                     phase: $phase,
                     flags: $data->flags,
-                    assigneeId: $data->assigneeId,
+                    assigneeId: $assigneeId,
                     trelloLink: $data->trelloLink,
                     actor: $actor,
+                    initialStatus: $initialStatus,
+                    directToProduction: $data->directToProduction,
                 );
             }
 
             $entry = $data->createdAt;
             $backdated = $entry !== null && $entry->lt(now()->subDays(7));
-            if (! $backdated) {
-                $this->alerts->scheduleWelcomeEmail($workOrder, $data->assigneeId ? User::find($data->assigneeId) : null, $entry);
+            if (! $backdated && ! $data->directToProduction) {
+                $this->alerts->scheduleWelcomeEmail($workOrder, $assigneeId ? User::find($assigneeId) : null, $entry);
             }
 
             DB::afterCommit(function () use ($workOrder, $created, $actor): void {

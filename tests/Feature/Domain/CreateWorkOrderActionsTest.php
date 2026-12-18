@@ -247,4 +247,33 @@ class CreateWorkOrderActionsTest extends DeliveryTestCase
         $this->assertSame(['deliverable_created', 'deliverable_duplicated'], $copy->events()->orderBy('id')->pluck('event_type')->all());
         $this->assertSame('ENTRANTE', $this->legacyRow($copy)->core_status);
     }
+
+    public function test_a_manager_can_create_a_work_order_directly_in_production_queue_without_welcome_email(): void
+    {
+        $designer = $this->designer();
+
+        $workOrder = $this->create(new CreateWorkOrderData(
+            deliverables: [['name' => 'Reprint Banner', 'quantity' => 2]],
+            assigneeId: $designer->id,
+            directToProduction: true,
+        ));
+
+        $deliverable = $workOrder->deliverables->first();
+
+        $this->assertSame(DeliverableStatus::PRODUCTION_QUEUE, $deliverable->status);
+        $this->assertNull($workOrder->assignee_id);
+        $this->assertNull($deliverable->assignee_id);
+        $this->assertSame(0, Alert::query()->where('work_order_id', $workOrder->id)->where('kind', AlertKind::WELCOME_EMAIL->value)->count());
+        $this->assertTrue($deliverable->events()->where('event_type', 'deliverable_created')->first()->metadata['direct_to_production']);
+    }
+
+    public function test_a_non_manager_cannot_create_a_work_order_directly_in_production(): void
+    {
+        $this->expectException(AuthorizationException::class);
+
+        $this->create(new CreateWorkOrderData(
+            deliverables: [['name' => 'Reprint Banner']],
+            directToProduction: true,
+        ), $this->designer());
+    }
 }

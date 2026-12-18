@@ -164,7 +164,7 @@
                 </div>
             </div>
 
-            {{-- Right: secondary metadata (estimate/invoice, fulfillment, promised date, portal). --}}
+            {{-- Right: secondary metadata (estimate/invoice, fulfillment, promised date, created, portal). --}}
             <dl class="grid grid-cols-2 gap-x-8 gap-y-4 border-t border-line pt-5 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
                 <div>
                     <dt class="ui-label">{{ __('Estimate / invoice') }}</dt>
@@ -187,6 +187,10 @@
                             <x-work-orders.promise :date="$workOrder->promised_date" :health="$page->health" />
                         @endif
                     </dd>
+                </div>
+                <div>
+                    <dt class="ui-label">{{ __('Created') }}</dt>
+                    <dd class="text-body text-ink tabular-nums">{{ $workOrder->created_at?->translatedFormat('j M Y') ?? '—' }}</dd>
                 </div>
                 @if($this->portalUrl)
                     <div>

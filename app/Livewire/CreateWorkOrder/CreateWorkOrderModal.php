@@ -73,6 +73,8 @@ class CreateWorkOrderModal extends Component
 
     public string $trelloLink = '';
 
+    public bool $directToProduction = false;
+
     public ?string $submitError = null;
 
     #[On('open-create-work-order')]
@@ -198,6 +200,13 @@ class CreateWorkOrderModal extends Component
         $this->deliverables = array_values($this->deliverables);
     }
 
+    public function updatedDirectToProduction(bool $value): void
+    {
+        if ($value) {
+            $this->assigneeId = '';
+        }
+    }
+
     public function save(CreateWorkOrder $create, ClientMatchingService $matching): void
     {
         $this->submitError = null;
@@ -250,10 +259,11 @@ class CreateWorkOrderModal extends Component
             phaseName: $this->blankToNull($this->phaseName),
             fulfillmentMethod: $this->fulfillmentMethod === '' ? null : FulfillmentMethod::from($this->fulfillmentMethod),
             flags: array_values(array_filter(DeliverableFlag::cases(), fn (DeliverableFlag $flag): bool => in_array($flag->value, $this->flags, true))),
-            assigneeId: $this->assigneeId === '' ? null : (int) $this->assigneeId,
+            assigneeId: $this->directToProduction || $this->assigneeId === '' ? null : (int) $this->assigneeId,
             promisedDate: $this->promisedDate === '' ? null : CarbonImmutable::parse($this->promisedDate),
             trelloLink: $this->blankToNull($this->trelloLink),
             companyName: $parties['client']?->name ?? $this->companyQuery,
+            directToProduction: $this->directToProduction,
         );
 
         try {
@@ -378,6 +388,7 @@ class CreateWorkOrderModal extends Component
             'mostAvailable' => $designers->sortBy('load')->first(),
             'fulfillmentMethods' => FulfillmentMethod::cases(),
             'flagOptions' => array_values(array_filter(DeliverableFlag::cases(), fn (DeliverableFlag $flag): bool => $flag !== DeliverableFlag::BALANCE_DUE)),
+            'canSendDirectToProduction' => auth()->user()?->can('sendDirectToProduction', Deliverable::class) ?? false,
         ]);
     }
 
@@ -464,7 +475,7 @@ class CreateWorkOrderModal extends Component
         $this->reset([
             'woNumber', 'contactId', 'contactQuery', 'clientId', 'companyQuery', 'locationName', 'description', 'deliverables',
             'newName', 'newSize', 'newMaterial', 'newQuantity', 'phaseName', 'fulfillmentMethod', 'flags', 'assigneeId',
-            'promisedDate', 'trelloLink', 'submitError',
+            'promisedDate', 'trelloLink', 'directToProduction', 'submitError',
         ]);
         $this->resetValidation();
         unset($this->companyResults, $this->contactResults, $this->clientLocations, $this->designers);

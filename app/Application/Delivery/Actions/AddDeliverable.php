@@ -43,10 +43,12 @@ class AddDeliverable
         ?int $assigneeId = null,
         ?string $trelloLink = null,
         ?User $actor = null,
+        DeliverableStatus $initialStatus = DeliverableStatus::INTAKE,
+        bool $directToProduction = false,
     ): Deliverable {
         $this->authorizeActor($actor, 'addDeliverable', Deliverable::class);
 
-        return DB::transaction(function () use ($workOrder, $name, $size, $material, $quantity, $phase, $flags, $assigneeId, $trelloLink, $actor): Deliverable {
+        return DB::transaction(function () use ($workOrder, $name, $size, $material, $quantity, $phase, $flags, $assigneeId, $trelloLink, $actor, $initialStatus, $directToProduction): Deliverable {
             $workOrder->loadMissing('client');
 
             $staysInBacklog = $workOrder->deliverables()->inBacklog()->exists()
@@ -56,23 +58,24 @@ class AddDeliverable
                 'work_order_id' => $workOrder->getKey(),
                 'in_backlog' => $staysInBacklog,
                 'phase_id' => $phase?->getKey(),
-                'status' => DeliverableStatus::INTAKE,
+                'status' => $initialStatus,
                 'company_name' => $workOrder->displayName(),
                 'task_name' => trim($name),
                 'size' => $size,
                 'material' => $material,
                 'quantity' => $quantity,
                 'flag_codes' => $flags,
-                'assignee_id' => $assigneeId ?? $workOrder->assignee_id,
+                'assignee_id' => $directToProduction ? null : ($assigneeId ?? $workOrder->assignee_id),
                 'trello_card_url' => $trelloLink,
                 'due_target' => $this->sla->newWorkDueTarget()->toDateString(),
                 'carry_over_count' => 0,
             ]);
 
-            $this->log->record($deliverable, 'deliverable_created', $actor, null, $deliverable->task_name, [
+            $this->log->record($deliverable, 'deliverable_created', $actor, null, $deliverable->task_name, array_filter([
                 'work_order_id' => $workOrder->getKey(),
-                'status' => DeliverableStatus::INTAKE->value,
-            ]);
+                'status' => $initialStatus->value,
+                'direct_to_production' => $directToProduction ? true : null,
+            ], fn (mixed $value): bool => $value !== null));
 
             $this->projection->project($deliverable);
 

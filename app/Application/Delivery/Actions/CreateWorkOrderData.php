@@ -35,5 +35,6 @@ final readonly class CreateWorkOrderData
         public ?string $estimateInvoiceNumber = null,
         public ?string $notes = null,
         public ?string $companyName = null,
+        public bool $directToProduction = false,
     ) {}
 }

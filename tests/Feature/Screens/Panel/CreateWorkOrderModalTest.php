@@ -270,4 +270,45 @@ class CreateWorkOrderModalTest extends TestCase
         $this->modal()->set('companyQuery', 'ac');
         $this->assertLessThanOrEqual(25, count(DB::getQueryLog()));
     }
+
+    public function test_managers_see_direct_to_production_toggle_and_can_create_directly_in_production_queue(): void
+    {
+        $designer = User::factory()->designer()->create(['name' => 'Dana']);
+        $manager = User::factory()->coordinator()->create();
+
+        $component = $this->modal($manager)
+            ->assertSee('Send directly to production')
+            ->set('companyQuery', 'Acme Corp')
+            ->set('description', 'Reprint signage')
+            ->set('newName', 'Vinyl Banner')
+            ->set('assigneeId', (string) $designer->id)
+            ->set('directToProduction', true)
+            ->assertSet('assigneeId', '')
+            ->assertSee('Create & send to production')
+            ->call('save')
+            ->assertDispatched('work-order-created')
+            ->assertSet('isOpen', false);
+
+        $deliverable = Deliverable::query()->latest('id')->firstOrFail();
+
+        $this->assertSame(DeliverableStatus::PRODUCTION_QUEUE, $deliverable->status);
+        $this->assertNull($deliverable->assignee_id);
+        $this->assertNull($deliverable->workOrder->assignee_id);
+    }
+
+    public function test_designers_do_not_see_direct_to_production_and_cannot_bypass_it_on_save(): void
+    {
+        $designer = User::factory()->designer()->create();
+
+        $this->modal($designer)
+            ->assertDontSee('Send directly to production')
+            ->set('companyQuery', 'Acme Corp')
+            ->set('description', 'Reprint signage')
+            ->set('newName', 'Vinyl Banner')
+            ->set('directToProduction', true)
+            ->call('save')
+            ->assertSet('submitError', __('You are not allowed to do that.'));
+
+        $this->assertSame(0, WorkOrder::query()->count());
+    }
 }

@@ -16,7 +16,8 @@
                 method: $wire.fulfillmentMethod || '',
                 flags: Array.from($wire.flags || []).sort(),
                 assignee: $wire.assigneeId || '',
-                trello: ($wire.trelloLink || '').trim()
+                trello: ($wire.trelloLink || '').trim(),
+                directToProduction: Boolean($wire.directToProduction)
             });
         },
         isDirty() {
@@ -70,7 +71,9 @@
         <div class="flex items-start justify-between gap-3 border-b border-line px-6 py-4">
             <div class="min-w-0">
                 <h2 class="text-section font-semibold text-ink">{{ __('Create work order') }}</h2>
-                <p class="text-meta text-ink-3">{{ __('The work order and its deliverables start in Intake.') }}</p>
+                <p class="text-meta text-ink-3">
+                    {{ $directToProduction ? __('Starts directly in Production Queue (skips design and client review).') : __('The work order and its deliverables start in Intake.') }}
+                </p>
             </div>
             <button type="button" @click="requestClose()" class="ui-btn ui-btn-ghost ui-btn-icon shrink-0" aria-label="{{ __('Close') }}">
                 <x-lucide-x class="h-4 w-4" />
@@ -209,7 +212,7 @@
                                 @endforeach
                             </div>
                         </div>
-                        <div>
+                        <div class="{{ $directToProduction ? 'opacity-50 pointer-events-none' : '' }}">
                             <span class="ui-label">{{ __('Designer') }}</span>
                             <div class="flex flex-wrap items-center gap-1.5">
                                 @foreach($designers as $entry)
@@ -219,7 +222,9 @@
                                     </button>
                                 @endforeach
                             </div>
-                            @if($mostAvailable)
+                            @if($directToProduction)
+                                <p class="mt-1 text-meta text-ink-3">{{ __('Not needed when sending directly to production.') }}</p>
+                            @elseif($mostAvailable)
                                 <p class="mt-1 text-meta text-ink-3" data-most-available>{{ __('Most available: :name (:count in progress)', ['name' => $mostAvailable['user']->name, 'count' => $mostAvailable['load']]) }}</p>
                             @endif
                             @error('assigneeId') <span class="mt-1 block text-meta text-danger">{{ $message }}</span> @enderror
@@ -244,12 +249,22 @@
                     </div>
                 </div>
 
-                <div class="flex items-center justify-end gap-2 border-t border-line px-6 py-3">
-                    <button type="button" @click="requestClose()" class="ui-btn ui-btn-secondary">{{ __('Cancel') }}</button>
-                    <button type="submit" class="ui-btn ui-btn-primary" wire:loading.attr="disabled" wire:target="save">
-                        <x-lucide-loader-2 class="h-4 w-4 animate-spin" wire:loading wire:target="save" />
-                        <span>{{ __('Create work order') }}</span>
-                    </button>
+                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-3">
+                    <div>
+                        @if($canSendDirectToProduction)
+                            <label class="inline-flex cursor-pointer items-center gap-2 rounded-control border px-3 py-1.5 text-body transition-colors {{ $directToProduction ? 'border-accent bg-accent/10 font-medium text-ink' : 'border-line bg-surface text-ink-2 hover:bg-surface-2' }}">
+                                <input type="checkbox" wire:model.live="directToProduction" class="h-4 w-4 rounded border-line text-accent focus:ring-accent" data-direct-to-production>
+                                <span>{{ __('Send directly to production') }}</span>
+                            </label>
+                        @endif
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" @click="requestClose()" class="ui-btn ui-btn-secondary">{{ __('Cancel') }}</button>
+                        <button type="submit" class="ui-btn ui-btn-primary" wire:loading.attr="disabled" wire:target="save">
+                            <x-lucide-loader-2 class="h-4 w-4 animate-spin" wire:loading wire:target="save" />
+                            <span>{{ $directToProduction ? __('Create & send to production') : __('Create work order') }}</span>
+                        </button>
+                    </div>
                 </div>
             </form>
         @endif
