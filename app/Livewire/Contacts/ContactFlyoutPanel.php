@@ -8,6 +8,7 @@ use App\Models\ClientLocation;
 use App\Models\Contact;
 use App\Models\Order;
 use App\Services\ClientMatchingService;
+use App\Support\TokenSearch;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -383,8 +384,11 @@ class ContactFlyoutPanel extends Component
         if ($this->isOpen) {
             $allClientsQuery = Client::query()->orderBy('name');
             if (! empty(trim($this->clientSearch))) {
-                $term = '%'.trim($this->clientSearch).'%';
-                $allClientsQuery->where('name', 'like', $term);
+                TokenSearch::apply(
+                    $allClientsQuery,
+                    $this->clientSearch,
+                    fn ($query, string $like) => $query->where('name', 'like', $like),
+                );
             }
             $allClients = $allClientsQuery->take(20)->get();
         }

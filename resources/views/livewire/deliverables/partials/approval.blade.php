@@ -88,7 +88,11 @@
                 </div>
                 <div>
                     <label class="ui-label" for="dp-approval-note">{{ __('Note') }}</label>
-                    <textarea id="dp-approval-note" rows="2" wire:model="approvalNote" class="ui-input"></textarea>
+                    <textarea id="dp-approval-note" rows="2" wire:model="approvalNote" @paste="pasteApprovalFiles($event)" class="ui-input" placeholder="{{ __('Write a note or paste a supporting file...') }}"></textarea>
+                    <div x-show="uploading !== ''" x-cloak class="mt-2 rounded-card border border-line px-3 py-2 text-body text-ink-2" role="status">
+                        <span x-text="uploading"></span> <span class="tabular-nums text-ink-3" x-text="progress + '%'"></span>
+                    </div>
+                    <p x-show="uploadError !== ''" x-cloak x-text="uploadError" class="mt-2 text-body text-danger" role="alert"></p>
                 </div>
                 <div>
                     <label class="ui-label" for="dp-evidence">{{ __('Evidence (link or file name)') }}</label>

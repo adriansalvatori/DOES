@@ -272,6 +272,17 @@ class PlanWeekPageTest extends TestCase
 
         $this->assertSame([$piece->id], array_column($page->instance()->searchDeliverables('lobby'), 'id'));
         $this->assertSame([], $page->instance()->searchDeliverables('l'));
+
+        $client = Client::query()->create(['name' => 'La Chula Ice Cream']);
+        $wo = WorkOrder::factory()->create(['client_id' => $client->id, 'company_name' => 'La Chula Ice Cream']);
+        $chulaLogo = Deliverable::factory()->create([
+            'work_order_id' => $wo->id,
+            'company_name' => 'La Chula Ice Cream',
+            'task_name' => '3 Logo Proposals',
+            'status' => DeliverableStatus::IN_DESIGN,
+        ]);
+        $this->assertSame([$chulaLogo->id], array_column($page->instance()->searchDeliverables('La Chula Logo'), 'id'));
+        $this->assertSame([], $page->instance()->searchDeliverables('La Chula Banner'));
         $page->assertSee(trans_choice('{1} 1 promise at risk|[2,*] :count promises at risk', 1, ['count' => 1]));
 
         $page->call('unscheduleTask', $task->id);

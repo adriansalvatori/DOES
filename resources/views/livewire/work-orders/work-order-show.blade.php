@@ -20,6 +20,7 @@
         piece: { name: '', size: '', material: '', quantity: '', phaseId: '', assigneeId: '{{ $workOrder->assignee_id ?? '' }}' },
         phase: { name: '', date: '' },
         attach: { deliverableId: '{{ $defaultAttachDeliverableId }}', uploading: '', progress: 0, error: '' },
+        comment: { deliverableId: '{{ $defaultAttachDeliverableId }}', body: '', submitting: false },
         open(kind) { this.dialog = kind; },
         close() { this.dialog = null; },
         async uploadFiles(input) {
@@ -394,6 +395,45 @@
                     </a>
                 </div>
             </div>
+            @if($attachDeliverables->isNotEmpty())
+                <form class="border-b border-line px-4 py-3 space-y-2"
+                      data-work-order-comment-form
+                      x-on:submit.prevent="
+                          const targetDeliverableId = Number(comment.deliverableId || '{{ $defaultAttachDeliverableId }}');
+                          if (comment.submitting || comment.body.trim() === '' || ! targetDeliverableId) { return; }
+                          comment.submitting = true;
+                          $wire.addComment(targetDeliverableId, comment.body)
+                              .then((posted) => { if (posted) { comment.body = ''; } })
+                              .finally(() => { comment.submitting = false; });
+                      ">
+                    <label class="sr-only" for="wo-comment-body">{{ __('Write a comment') }}</label>
+                    <textarea id="wo-comment-body"
+                              x-model="comment.body"
+                              rows="2"
+                              maxlength="{{ \App\Application\Delivery\Actions\AddComment::MAX_LENGTH }}"
+                              class="ui-input"
+                              placeholder="{{ __('Write a comment') }}"></textarea>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        @if($attachDeliverables->count() > 1)
+                            <label class="flex items-center gap-2 text-meta text-ink-3">
+                                <span>{{ __('Deliverable') }}</span>
+                                <select x-model="comment.deliverableId" class="ui-select !h-7 !w-auto max-w-[16rem] text-meta">
+                                    @foreach($attachDeliverables as $option)
+                                        <option value="{{ $option->id }}">{{ $option->task_name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        @else
+                            <span></span>
+                        @endif
+                        <button type="submit"
+                                class="ui-btn ui-btn-primary ui-btn-sm"
+                                x-bind:disabled="comment.submitting || comment.body.trim() === '' || ! (comment.deliverableId || '{{ $defaultAttachDeliverableId }}')">
+                            {{ __('Post comment') }}
+                        </button>
+                    </div>
+                </form>
+            @endif
             @if($activity['items']->isEmpty())
                 <p class="px-4 py-4 text-body text-ink-3">{{ __('No attachments or comments yet.') }}</p>
             @else

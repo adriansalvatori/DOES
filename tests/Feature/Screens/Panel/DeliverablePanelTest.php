@@ -281,12 +281,24 @@ class DeliverablePanelTest extends TestCase
         $this->assertSame('mail-123', $approval->evidence_path);
     }
 
+    public function test_client_approval_defaults_to_measurements_and_estimate_checked_and_supports_pasting_files_in_note(): void
+    {
+        $deliverable = $this->deliverable(DeliverableStatus::CLIENT_REVIEW);
+
+        $this->panel($this->manager(), $deliverable)
+            ->call('showTab', 'approval')
+            ->assertSet('measurementsConfirmed', true)
+            ->assertSet('estimateApproved', true)
+            ->assertSeeHtml('pasteApprovalFiles($event)');
+    }
+
     public function test_client_approval_without_measurements_raises_a_block_instead_of_moving(): void
     {
         $deliverable = $this->deliverable(DeliverableStatus::CLIENT_REVIEW);
 
         $this->panel($this->manager(), $deliverable)
             ->call('showTab', 'approval')
+            ->set('measurementsConfirmed', false)
             ->set('estimateApproved', true)
             ->call('submitClientApproval')
             ->assertSee('Client approval recorded; the missing items block this deliverable.')

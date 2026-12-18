@@ -469,4 +469,41 @@ class WorkOrderShowTest extends TestCase
             ->get(route('work-orders.attachments.download', $workOrder))
             ->assertNotFound();
     }
+
+    public function test_comments_can_be_posted_from_the_work_order_activity_section(): void
+    {
+        $admin = User::factory()->admin()->create(['name' => 'Manager']);
+        $workOrder = $this->workOrder();
+        $first = $this->piece($workOrder, DeliverableStatus::IN_DESIGN, ['task_name' => 'Menu board']);
+        $second = $this->piece($workOrder, DeliverableStatus::IN_DESIGN, ['task_name' => 'Window decal']);
+
+        Livewire::actingAs($admin)->test(WorkOrderShow::class, ['workOrder' => $workOrder])
+            ->assertSee('Write a comment')
+            ->assertSee('Post comment')
+            ->call('addComment', $second->id, 'Please double check bleed margins.')
+            ->assertDispatched('deliverable-changed', deliverableId: $second->id)
+            ->assertDispatched('toast', message: 'Comment posted.')
+            ->assertSee('Please double check bleed margins.')
+            ->assertSee('Window decal');
+
+        $this->assertDatabaseHas('order_comments', [
+            'order_id' => $second->id,
+            'user_id' => $admin->id,
+            'body' => 'Please double check bleed margins.',
+        ]);
+        $this->assertSame(0, OrderComment::query()->where('order_id', $first->id)->count());
+    }
+
+    public function test_posting_an_empty_comment_from_work_order_is_refused(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $workOrder = $this->workOrder();
+        $deliverable = $this->piece($workOrder, DeliverableStatus::IN_DESIGN);
+
+        Livewire::actingAs($admin)->test(WorkOrderShow::class, ['workOrder' => $workOrder])
+            ->call('addComment', $deliverable->id, '   ')
+            ->assertDispatched('toast', type: 'error');
+
+        $this->assertDatabaseCount('order_comments', 0);
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TokenSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -56,19 +57,15 @@ class Product extends Model
 
     public function scopeSearch(Builder $query, ?string $search): Builder
     {
-        $search = trim($search ?? '');
-        if ($search === '') {
-            return $query;
-        }
-
-        $term = '%'.addcslashes($search, '%_\\').'%';
-
-        return $query->where(function (Builder $q) use ($term) {
-            $q->where('name', 'like', $term)
+        return TokenSearch::apply(
+            $query,
+            $search,
+            fn (Builder $q, string $term) => $q
+                ->where('name', 'like', $term)
                 ->orWhere('description', 'like', $term)
                 ->orWhereHas('category', fn (Builder $cq) => $cq->where('name', 'like', $term))
-                ->orWhereHas('variants', fn (Builder $vq) => $vq->where('name', 'like', $term));
-        });
+                ->orWhereHas('variants', fn (Builder $vq) => $vq->where('name', 'like', $term)),
+        );
     }
 
     /**

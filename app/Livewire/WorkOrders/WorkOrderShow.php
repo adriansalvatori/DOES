@@ -2,6 +2,7 @@
 
 namespace App\Livewire\WorkOrders;
 
+use App\Application\Delivery\Actions\AddComment;
 use App\Application\Delivery\Actions\AddDeliverable;
 use App\Application\Delivery\Actions\AddPhase;
 use App\Application\Delivery\Actions\ApproveAllInClientReview;
@@ -29,6 +30,7 @@ use App\Models\Media;
 use App\Models\OrderComment;
 use App\Models\User;
 use App\Support\TitleCase;
+use App\Support\TokenSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
@@ -229,8 +231,11 @@ class WorkOrderShow extends Component
     {
         abort_unless($this->canEdit(), 403);
 
-        return Client::query()
-            ->where('name', 'like', '%'.trim($term).'%')
+        return TokenSearch::apply(
+            Client::query(),
+            $term,
+            fn ($query, string $like) => $query->where('name', 'like', $like),
+        )
             ->orderBy('name')
             ->limit(8)
             ->get(['id', 'name'])
@@ -351,6 +356,28 @@ class WorkOrderShow extends Component
                 $this->dispatch('toast', message: __('Designer changed.'));
             }
         });
+    }
+
+    /**
+     * Posts a comment on one deliverable of this work order.
+     */
+    public function addComment(int $deliverableId, string $body): bool
+    {
+        $posted = false;
+
+        $this->attempt(function () use ($deliverableId, $body, &$posted): void {
+            $deliverable = Deliverable::query()
+                ->where('work_order_id', $this->workOrder->getKey())
+                ->findOrFail($deliverableId);
+
+            app(AddComment::class)($deliverable, $body, Auth::user());
+            unset($this->page, $this->activityFeed);
+            $this->dispatch('deliverable-changed', deliverableId: $deliverable->getKey());
+            $this->dispatch('toast', message: __('Comment posted.'));
+            $posted = true;
+        });
+
+        return $posted;
     }
 
     /**

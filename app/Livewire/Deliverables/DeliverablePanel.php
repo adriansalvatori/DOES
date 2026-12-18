@@ -123,9 +123,9 @@ class DeliverablePanel extends Component
 
     public string $approvalSource = 'client';
 
-    public bool $measurementsConfirmed = false;
+    public bool $measurementsConfirmed = true;
 
-    public bool $estimateApproved = false;
+    public bool $estimateApproved = true;
 
     public string $approvalNote = '';
 

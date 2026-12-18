@@ -6,6 +6,7 @@ use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\WorkOrder;
 use App\Models\Client;
 use App\Services\NavigationService;
+use App\Support\TokenSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Component;
@@ -46,45 +47,45 @@ class HeaderSearch extends Component
         $deliverables = collect();
         $clientResults = collect();
 
-        $terms = $this->terms();
+        $search = trim($this->search);
 
-        if ($terms !== []) {
-            $workOrders = WorkOrder::query()
-                ->with(['client:id,name', 'clientLocation:id,name'])
-                ->withCount('deliverables')
-                ->inWorkspace()
-                ->where(function (Builder $query) use ($terms): void {
-                    foreach ($terms as $term) {
-                        $query->where(fn (Builder $inner) => $inner
-                            ->where('number', 'like', "%{$term}%")
-                            ->orWhere('description', 'like', "%{$term}%")
-                            ->orWhere('company_name', 'like', "%{$term}%")
-                            ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', "%{$term}%")));
-                    }
-                })
+        if ($search !== '') {
+            $cleaned = trim(preg_replace('/\b(clients?|clientes?|empresas?|company|companies)\b/i', '', $search) ?? '');
+            $searchTerm = $cleaned !== '' ? $cleaned : $search;
+
+            $workOrders = TokenSearch::apply(
+                WorkOrder::query()->with(['client:id,name', 'clientLocation:id,name'])->withCount('deliverables')->inWorkspace(),
+                $searchTerm,
+                fn (Builder $inner, string $like) => $inner
+                    ->where('number', 'like', $like)
+                    ->orWhere('description', 'like', $like)
+                    ->orWhere('company_name', 'like', $like)
+                    ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $like)),
+            )
                 ->orderByDesc('id')
                 ->limit(self::WORK_ORDER_LIMIT)
                 ->get();
 
-            $deliverables = Deliverable::query()
-                ->inWorkspace()
-                ->with(['workOrder:id,number,client_id,company_name', 'workOrder.client:id,name'])
-                ->where(function (Builder $query) use ($terms): void {
-                    foreach ($terms as $term) {
-                        $query->where('task_name', 'like', "%{$term}%");
-                    }
-                })
+            $deliverables = TokenSearch::apply(
+                Deliverable::query()->inWorkspace()->with(['workOrder:id,number,client_id,company_name', 'workOrder.client:id,name']),
+                $searchTerm,
+                fn (Builder $inner, string $like) => $inner
+                    ->where('task_name', 'like', $like)
+                    ->orWhere('company_name', 'like', $like)
+                    ->orWhereHas('workOrder', fn (Builder $workOrders) => $workOrders
+                        ->where('number', 'like', $like)
+                        ->orWhere('company_name', 'like', $like)
+                        ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $like))),
+            )
                 ->orderByDesc('updated_at')
                 ->limit(self::DELIVERABLE_LIMIT)
                 ->get();
 
-            $clientResults = Client::query()
-                ->withCount('activeOrders')
-                ->where(function (Builder $query) use ($terms): void {
-                    foreach ($terms as $term) {
-                        $query->where('name', 'like', "%{$term}%");
-                    }
-                })
+            $clientResults = TokenSearch::apply(
+                Client::query()->withCount('activeOrders'),
+                $searchTerm,
+                fn (Builder $inner, string $like) => $inner->where('name', 'like', $like),
+            )
                 ->orderBy('name')
                 ->limit(self::CLIENT_LIMIT)
                 ->get();
@@ -96,20 +97,5 @@ class HeaderSearch extends Component
             'clientResults' => $clientResults,
             'destinations' => app(NavigationService::class)->destinations(auth()->user()),
         ]);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function terms(): array
-    {
-        $query = trim(preg_replace('/\b(clients?|clientes?|empresas?|company|companies)\b/i', '', trim($this->search)) ?? '');
-        if ($query === '') {
-            $query = trim($this->search);
-        }
-
-        $terms = preg_split('/\s+/', $query, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-
-        return array_values(array_map(fn (string $term): string => addcslashes($term, '%_\\'), array_slice($terms, 0, 5)));
     }
 }

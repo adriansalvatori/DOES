@@ -24,6 +24,7 @@ use App\Models\Designer;
 use App\Models\User;
 use App\Services\ColorCodingService;
 use App\Support\TitleCase;
+use App\Support\TokenSearch;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -400,11 +401,11 @@ class PlanWeekPage extends Component
         return WorkOrder::query()
             ->inWorkspace()
             ->with('client')
-            ->when($term !== '', fn (Builder $query) => $query->where(fn (Builder $any) => $any
-                ->where('number', 'like', '%'.$term.'%')
-                ->orWhere('description', 'like', '%'.$term.'%')
-                ->orWhere('company_name', 'like', '%'.$term.'%')
-                ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', '%'.$term.'%'))))
+            ->when($term !== '', fn (Builder $query) => TokenSearch::apply($query, $term, fn (Builder $any, string $like) => $any
+                ->where('number', 'like', $like)
+                ->orWhere('description', 'like', $like)
+                ->orWhere('company_name', 'like', $like)
+                ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $like))))
             ->latest('id')
             ->limit(8)
             ->get();
@@ -630,16 +631,15 @@ class PlanWeekPage extends Component
             return [];
         }
 
-        $like = '%'.$term.'%';
-
-        return Deliverable::query()
-            ->inWorkspace()
-            ->active()
-            ->where(fn (Builder $any) => $any
+        return TokenSearch::apply(
+            Deliverable::query()->inWorkspace()->active(),
+            $term,
+            fn (Builder $any, string $like) => $any
                 ->where('task_name', 'like', $like)
                 ->orWhere('company_name', 'like', $like)
                 ->orWhereHas('workOrder', fn (Builder $workOrders) => $workOrders->where('number', 'like', $like)->orWhere('company_name', 'like', $like)
-                    ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $like))))
+                    ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $like))),
+        )
             ->with('workOrder.client')
             ->latest('id')
             ->limit(8)

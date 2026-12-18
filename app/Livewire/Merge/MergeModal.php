@@ -9,6 +9,7 @@ use App\Application\Delivery\Queries\MergePreviewQuery;
 use App\Domain\Delivery\Exceptions\WorkflowException;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\Task;
+use App\Support\TokenSearch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -98,14 +99,17 @@ class MergeModal extends Component
             return collect();
         }
 
-        $like = '%'.$term.'%';
-
-        return Deliverable::query()
-            ->whereNotIn('id', $this->ids)
-            ->where(fn (Builder $query) => $query
+        return TokenSearch::apply(
+            Deliverable::query()->whereNotIn('id', $this->ids),
+            $term,
+            fn (Builder $query, string $like) => $query
                 ->where('task_name', 'like', $like)
                 ->orWhere('company_name', 'like', $like)
-                ->orWhereHas('workOrder', fn (Builder $workOrders) => $workOrders->where('number', 'like', $like)))
+                ->orWhereHas('workOrder', fn (Builder $workOrders) => $workOrders
+                    ->where('number', 'like', $like)
+                    ->orWhere('company_name', 'like', $like)
+                    ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $like))),
+        )
             ->with('workOrder')
             ->orderByDesc('id')
             ->limit(self::SEARCH_LIMIT)

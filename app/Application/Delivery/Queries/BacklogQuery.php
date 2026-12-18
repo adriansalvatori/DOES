@@ -7,6 +7,7 @@ use App\Application\Delivery\Data\BacklogResult;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\WorkOrder;
 use App\Models\Contact;
+use App\Support\TokenSearch;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -19,17 +20,14 @@ class BacklogQuery
         $query = WorkOrder::query()
             ->inBacklog()
             ->with(['client', 'clientLocation', 'contact', 'deliverables' => fn ($deliverables) => $deliverables->inBacklog()->with('assignee')->orderBy('id')])
-            ->when(filled($filters->search), function (Builder $inner) use ($filters): void {
-                $term = '%'.trim((string) $filters->search).'%';
-                $inner->where(fn (Builder $any) => $any
-                    ->where('number', 'like', $term)
-                    ->orWhere('description', 'like', $term)
-                    ->orWhere('company_name', 'like', $term)
-                    ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $term))
-                    ->orWhereHas('contact', fn (Builder $contacts) => $contacts->where('name', 'like', $term))
-                    ->orWhereHas('deliverables', fn (Builder $deliverables) => $deliverables->inBacklog()
-                        ->where(fn (Builder $text) => $text->where('company_name', 'like', $term)->orWhere('task_name', 'like', $term))));
-            })
+            ->when(filled($filters->search), fn (Builder $inner) => TokenSearch::apply($inner, $filters->search, fn (Builder $any, string $term) => $any
+                ->where('number', 'like', $term)
+                ->orWhere('description', 'like', $term)
+                ->orWhere('company_name', 'like', $term)
+                ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $term))
+                ->orWhereHas('contact', fn (Builder $contacts) => $contacts->where('name', 'like', $term))
+                ->orWhereHas('deliverables', fn (Builder $deliverables) => $deliverables->inBacklog()
+                    ->where(fn (Builder $text) => $text->where('company_name', 'like', $term)->orWhere('task_name', 'like', $term)))))
             ->when($filters->status !== null, fn (Builder $inner) => $inner->whereHas('deliverables', fn (Builder $deliverables) => $deliverables->inBacklog()->inStatus($filters->status)))
             ->when($filters->assigneeId !== null, fn (Builder $inner) => $inner->whereHas('deliverables', fn (Builder $deliverables) => $deliverables->inBacklog()->assignedTo($filters->assigneeId)))
             ->when(filled($filters->company), fn (Builder $inner) => $inner->whereHas('deliverables', fn (Builder $deliverables) => $deliverables->inBacklog()->where('company_name', $filters->company)))

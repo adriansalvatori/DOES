@@ -8,6 +8,7 @@ use App\Application\Delivery\Data\WorkOrderTab;
 use App\Application\Delivery\Queries\Support\WorkOrderTabExpression;
 use App\Domain\Delivery\Enums\ApprovalSource;
 use App\Domain\Delivery\Models\WorkOrder;
+use App\Support\TokenSearch;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -84,16 +85,13 @@ class WorkOrderListQuery
         return WorkOrder::query()
             ->inWorkspace()
             ->when($clientId !== null, fn (Builder $query) => $query->where('client_id', $clientId))
-            ->when(filled($search), function (Builder $query) use ($search): void {
-                $term = '%'.trim((string) $search).'%';
-                $query->where(fn (Builder $inner) => $inner
-                    ->where('number', 'like', $term)
-                    ->orWhere('description', 'like', $term)
-                    ->orWhere('company_name', 'like', $term)
-                    ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $term))
-                    ->orWhereHas('deliverables', fn (Builder $deliverables) => $deliverables
-                        ->where('company_name', 'like', $term)
-                        ->orWhere('task_name', 'like', $term)));
-            });
+            ->when(filled($search), fn (Builder $query) => TokenSearch::apply($query, $search, fn (Builder $inner, string $term) => $inner
+                ->where('number', 'like', $term)
+                ->orWhere('description', 'like', $term)
+                ->orWhere('company_name', 'like', $term)
+                ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $term))
+                ->orWhereHas('deliverables', fn (Builder $deliverables) => $deliverables
+                    ->where('company_name', 'like', $term)
+                    ->orWhere('task_name', 'like', $term))));
     }
 }

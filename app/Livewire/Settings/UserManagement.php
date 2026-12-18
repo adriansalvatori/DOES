@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Models\Designer;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\TokenSearch;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -222,7 +223,11 @@ class UserManagement extends Component
     public function render()
     {
         $users = User::query()
-            ->when($this->search, fn ($q) => $q->where('name', 'like', '%'.$this->search.'%')->orWhere('email', 'like', '%'.$this->search.'%'))
+            ->when(filled($this->search), fn ($q) => TokenSearch::apply(
+                $q,
+                $this->search,
+                fn ($inner, string $like) => $inner->where('name', 'like', $like)->orWhere('email', 'like', $like),
+            ))
             ->orderBy('id', 'asc')
             ->paginate(10);
 

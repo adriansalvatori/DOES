@@ -82,9 +82,52 @@
             }
         },
         async uploadFiles(input) {
+            await this.uploadFileList(input.files || []);
+            input.value = '';
+        },
+        async pasteApprovalFiles(event) {
+            const clipboard = event.clipboardData || window.clipboardData;
+            if (! clipboard) { return; }
+
+            const files = [];
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+
+            for (const [index, item] of Array.from(clipboard.items || []).entries()) {
+                if (item.kind !== 'file') { continue; }
+                const file = item.getAsFile();
+                if (! file) { continue; }
+
+                const ext = (file.type.split('/')[1] || 'bin').replace('jpeg', 'jpg');
+                const isGenericImage = /^image\.(png|jpe?g|webp|gif)$/i.test(file.name || '');
+                const finalFile = (! file.name || isGenericImage)
+                    ? new File([file], `approval-evidence_${timestamp}_${index + 1}.${ext}`, { type: file.type || 'application/octet-stream' })
+                    : file;
+
+                files.push(finalFile);
+            }
+
+            if (files.length === 0) {
+                for (const file of Array.from(clipboard.files || [])) {
+                    files.push(file);
+                }
+            }
+
+            if (files.length === 0) { return; }
+
+            event.preventDefault();
+            const uploadedNames = await this.uploadFileList(files);
+            if (uploadedNames.length > 0) {
+                const current = ($wire.approvalEvidence || '').trim();
+                const joined = uploadedNames.join(', ');
+                $wire.approvalEvidence = current ? `${current}, ${joined}` : joined;
+            }
+        },
+        async uploadFileList(fileList) {
             this.uploadError = '';
-            for (const file of Array.from(input.files || [])) {
+            const uploadedNames = [];
+            for (const file of Array.from(fileList || [])) {
                 this.uploading = file.name;
+                this.progress = 0;
                 const session = await $wire.prepareUpload(file.name, file.type || 'application/octet-stream', file.size);
                 if (! session || ! session.url) {
                     this.uploadError = $wire.noticeText || '';
@@ -109,6 +152,7 @@
                         request.send(file);
                     });
                     await $wire.finishUpload(driveFileId);
+                    uploadedNames.push(file.name);
                 } catch (error) {
                     this.uploadError = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
                     break;
@@ -116,7 +160,7 @@
             }
             this.uploading = '';
             this.progress = 0;
-            input.value = '';
+            return uploadedNames;
         },
         async confirmSave(labels, phaseNames, flagLabels) {
             for (const key of Object.keys(labels)) {

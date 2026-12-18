@@ -9,6 +9,7 @@ use App\Domain\Delivery\Enums\Area;
 use App\Domain\Delivery\Enums\DeliverableStatus;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Models\User;
+use App\Support\TokenSearch;
 use Illuminate\Database\Eloquent\Builder;
 
 class BoardQuery
@@ -71,15 +72,13 @@ class BoardQuery
                     $query->whereJsonContains('flag_codes', $flag->value);
                 }
             })
-            ->when(filled($filters->search), function (Builder $query) use ($filters): void {
-                $term = '%'.trim((string) $filters->search).'%';
-                $query->where(fn (Builder $inner) => $inner
-                    ->where('company_name', 'like', $term)
-                    ->orWhere('task_name', 'like', $term)
-                    ->orWhereHas('workOrder', fn (Builder $workOrders) => $workOrders
-                        ->where('number', 'like', $term)
-                        ->orWhere('company_name', 'like', $term)
-                        ->orWhere('description', 'like', $term)));
-            });
+            ->when(filled($filters->search), fn (Builder $query) => TokenSearch::apply($query, $filters->search, fn (Builder $inner, string $term) => $inner
+                ->where('company_name', 'like', $term)
+                ->orWhere('task_name', 'like', $term)
+                ->orWhereHas('workOrder', fn (Builder $workOrders) => $workOrders
+                    ->where('number', 'like', $term)
+                    ->orWhere('company_name', 'like', $term)
+                    ->orWhere('description', 'like', $term)
+                    ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $term)))));
     }
 }

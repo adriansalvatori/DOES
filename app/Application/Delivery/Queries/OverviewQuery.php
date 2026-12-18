@@ -13,6 +13,7 @@ use App\Domain\Delivery\Enums\DeliverableFlag;
 use App\Domain\Delivery\Enums\DeliverableStatus;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\WorkOrder;
+use App\Support\TokenSearch;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -241,18 +242,15 @@ class OverviewQuery
                 fn (Builder $none) => $none->whereNull('installation_types')->orWhere('installation_types', '[]'),
             ))
             ->when(filled($filters->installation) && $filters->installation !== 'NONE', fn (Builder $inner) => $inner->whereJsonContains('installation_types', $filters->installation))
-            ->when(filled($filters->search), function (Builder $inner) use ($filters): void {
-                $term = '%'.trim((string) $filters->search).'%';
-                $inner->where(fn (Builder $any) => $any
-                    ->where('number', 'like', $term)
-                    ->orWhere('description', 'like', $term)
-                    ->orWhere('estimate_invoice_number', 'like', $term)
-                    ->orWhere('notes', 'like', $term)
-                    ->orWhere('company_name', 'like', $term)
-                    ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $term))
-                    ->orWhereHas('deliverables', fn (Builder $deliverables) => $deliverables
-                        ->where('company_name', 'like', $term)
-                        ->orWhere('task_name', 'like', $term)));
-            });
+            ->when(filled($filters->search), fn (Builder $inner) => TokenSearch::apply($inner, $filters->search, fn (Builder $any, string $term) => $any
+                ->where('number', 'like', $term)
+                ->orWhere('description', 'like', $term)
+                ->orWhere('estimate_invoice_number', 'like', $term)
+                ->orWhere('notes', 'like', $term)
+                ->orWhere('company_name', 'like', $term)
+                ->orWhereHas('client', fn (Builder $clients) => $clients->where('name', 'like', $term))
+                ->orWhereHas('deliverables', fn (Builder $deliverables) => $deliverables
+                    ->where('company_name', 'like', $term)
+                    ->orWhere('task_name', 'like', $term))));
     }
 }

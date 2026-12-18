@@ -17,6 +17,7 @@ use App\Models\Contact;
 use App\Models\User;
 use App\Services\ClientMatchingService;
 use App\Support\TitleCase;
+use App\Support\TokenSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
@@ -288,8 +289,11 @@ class CreateWorkOrderModal extends Component
             return collect();
         }
 
-        return Client::query()
-            ->where('name', 'like', '%'.addcslashes(mb_strtoupper($term, 'UTF-8'), '%_\\').'%')
+        return TokenSearch::apply(
+            Client::query(),
+            mb_strtoupper($term, 'UTF-8'),
+            fn ($query, string $like) => $query->where('name', 'like', $like),
+        )
             ->orderBy('name')
             ->limit(8)
             ->get(['id', 'name']);
@@ -310,7 +314,11 @@ class CreateWorkOrderModal extends Component
         $term = trim($this->contactQuery);
         $own = $this->clientId !== null
             ? Client::query()->find($this->clientId)?->contacts()
-                ->when($term !== '', fn ($query) => $query->where('contacts.name', 'like', '%'.addcslashes(mb_strtoupper($term, 'UTF-8'), '%_\\').'%'))
+                ->when($term !== '', fn ($query) => TokenSearch::apply(
+                    $query,
+                    mb_strtoupper($term, 'UTF-8'),
+                    fn ($inner, string $like) => $inner->where('contacts.name', 'like', $like),
+                ))
                 ->limit(8)->get(['contacts.id', 'contacts.name']) ?? collect()
             : collect();
 
