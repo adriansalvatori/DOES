@@ -82,7 +82,7 @@ class HeaderSearch extends Component
                 ->get();
 
             $clientResults = TokenSearch::apply(
-                Client::query()->withCount('activeOrders'),
+                Client::query()->with(['locations:id,client_id,name,address'])->withCount('activeOrders'),
                 $searchTerm,
                 fn (Builder $inner, string $like) => $inner->where('name', 'like', $like),
             )

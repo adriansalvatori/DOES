@@ -94,7 +94,7 @@ class WorkOrderShow extends Component
         $ids = $names->keys()->all();
 
         $comments = OrderComment::query()
-            ->with('user')
+            ->with(['user', 'media'])
             ->whereIn('order_id', $ids)
             ->orderBy('created_at')
             ->orderBy('id')
@@ -116,6 +116,7 @@ class WorkOrderShow extends Component
         ]);
 
         $attachmentGroups = $files
+            ->whereNull('order_comment_id')
             ->groupBy('order_id')
             ->map(function (Collection $group, int|string $deliverableId) use ($names): array {
                 /** @var Media $first */
@@ -138,8 +139,8 @@ class WorkOrderShow extends Component
         $items = $commentItems
             ->concat($attachmentGroups->values())
             ->sortBy([
-                ['timestamp', 'asc'],
-                ['id', 'asc'],
+                ['timestamp', 'desc'],
+                ['id', 'desc'],
             ])
             ->values();
 
@@ -360,17 +361,19 @@ class WorkOrderShow extends Component
 
     /**
      * Posts a comment on one deliverable of this work order.
+     *
+     * @param  array<int, string>  $driveFileIds
      */
-    public function addComment(int $deliverableId, string $body): bool
+    public function addComment(int $deliverableId, string $body, array $driveFileIds = []): bool
     {
         $posted = false;
 
-        $this->attempt(function () use ($deliverableId, $body, &$posted): void {
+        $this->attempt(function () use ($deliverableId, $body, $driveFileIds, &$posted): void {
             $deliverable = Deliverable::query()
                 ->where('work_order_id', $this->workOrder->getKey())
                 ->findOrFail($deliverableId);
 
-            app(AddComment::class)($deliverable, $body, Auth::user());
+            app(AddComment::class)($deliverable, $body, Auth::user(), $driveFileIds);
             unset($this->page, $this->activityFeed);
             $this->dispatch('deliverable-changed', deliverableId: $deliverable->getKey());
             $this->dispatch('toast', message: __('Comment posted.'));

@@ -19,21 +19,36 @@ class AddComment
 
     public const MAX_LENGTH = 5000;
 
-    public function __construct(private DeliveryLog $log) {}
+    public function __construct(
+        private DeliveryLog $log,
+        private AttachUploadedFile $attachFile,
+    ) {}
 
-    public function __invoke(Deliverable $deliverable, string $body, ?User $actor = null): OrderComment
+    /**
+     * @param  array<int, string>  $driveFileIds
+     */
+    public function __invoke(Deliverable $deliverable, string $body, ?User $actor = null, array $driveFileIds = []): OrderComment
     {
         $this->authorizeActor($actor, 'addComment', $deliverable);
 
+        $driveFileIds = array_values(array_unique(array_filter(
+            array_map(static fn (mixed $id): string => trim((string) $id), $driveFileIds),
+            static fn (string $id): bool => $id !== '',
+        )));
+
+        if ($driveFileIds !== []) {
+            $this->authorizeActor($actor, 'attachFile', $deliverable);
+        }
+
         $body = trim($body);
-        if ($body === '') {
+        if ($body === '' && $driveFileIds === []) {
             throw WorkflowException::refused('Write a comment first.');
         }
         if (mb_strlen($body) > self::MAX_LENGTH) {
             throw WorkflowException::refused('A comment can have at most :max characters.', ['max' => self::MAX_LENGTH]);
         }
 
-        return DB::transaction(function () use ($deliverable, $body, $actor): OrderComment {
+        return DB::transaction(function () use ($deliverable, $body, $actor, $driveFileIds): OrderComment {
             $comment = OrderComment::query()->create([
                 'order_id' => $deliverable->getKey(),
                 'user_id' => $actor?->getKey(),
@@ -41,9 +56,16 @@ class AddComment
                 'body' => $body,
             ]);
 
-            $this->log->record($deliverable, 'comment_added', $actor, null, null, ['comment_id' => $comment->getKey()]);
+            foreach ($driveFileIds as $driveFileId) {
+                ($this->attachFile)($deliverable, $driveFileId, $actor, $comment, logEvent: false);
+            }
 
-            return $comment;
+            $this->log->record($deliverable, 'comment_added', $actor, null, null, array_filter([
+                'comment_id' => $comment->getKey(),
+                'attachments' => count($driveFileIds) ?: null,
+            ]));
+
+            return $comment->load('media');
         });
     }
 }

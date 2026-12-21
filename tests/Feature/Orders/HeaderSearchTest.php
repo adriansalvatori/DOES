@@ -85,10 +85,16 @@ class HeaderSearchTest extends TestCase
     public function test_searches_clients_and_dispatches_open_client_flyout_event(): void
     {
         $client = Client::create(['name' => 'PORKYS REAL MEXICAN FOOD', 'website' => 'https://porkysmexican.com']);
+        $client->locations()->create([
+            'name' => 'Main',
+            'address' => '1234 Peachtree St, Atlanta, GA 30309',
+        ]);
 
         Livewire::test(HeaderSearch::class)
             ->set('search', 'Porkys Client')
             ->assertViewHas('clientResults', fn ($clients) => $clients->count() === 1 && $clients->first()->id === $client->id)
+            ->assertSee('1234 Peachtree St, Atlanta, GA 30309')
+            ->assertSeeHtml('data-copy-address')
             ->call('selectClient', $client->id)
             ->assertDispatched('open-client-flyout', clientId: $client->id)
             ->assertSet('search', '');

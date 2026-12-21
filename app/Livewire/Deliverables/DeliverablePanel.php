@@ -236,7 +236,7 @@ class DeliverablePanel extends Component
     #[Computed]
     public function comments(): Collection
     {
-        return OrderComment::query()->with('user')->where('order_id', $this->deliverableId)->latest('created_at')->limit(30)->get();
+        return OrderComment::query()->with(['user', 'media'])->where('order_id', $this->deliverableId)->latest('created_at')->limit(30)->get();
     }
 
     /**
@@ -443,16 +443,23 @@ class DeliverablePanel extends Component
         $this->attempt(fn () => app(AssignDeliverable::class)($deliverable, $assignee, auth()->user()), __('Designer changed.'));
     }
 
-    public function addComment(): void
+    /**
+     * @param  array<int, string>  $driveFileIds
+     */
+    public function addComment(array $driveFileIds = []): bool
     {
         $deliverable = $this->deliverable;
         $body = $this->newComment;
 
-        $added = $this->attempt(fn () => app(AddComment::class)($deliverable, $body, auth()->user()), __('Comment posted.'), announce: false);
+        $added = $this->attempt(fn () => app(AddComment::class)($deliverable, $body, auth()->user(), $driveFileIds), __('Comment posted.'), announce: false);
 
         if ($added) {
             $this->reset('newComment');
+
+            return true;
         }
+
+        return false;
     }
 
     /**

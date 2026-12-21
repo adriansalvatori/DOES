@@ -179,6 +179,9 @@
                     <div>
                         <p class="px-2 py-1 text-meta text-ink-3">{{ __('Clients') }}</p>
                         @foreach($clientResults as $client)
+                            @php
+                                $mainAddress = trim((string) ($client->locations->first(fn ($loc) => trim((string) $loc->address) !== '')?->address ?? ''));
+                            @endphp
                             <div
                                 wire:key="palette-client-{{ $client->id }}"
                                 data-palette-item
@@ -195,7 +198,52 @@
                                 </span>
                                 <div class="min-w-0 flex-1">
                                     <p class="text-row font-medium text-ink truncate">{{ \App\Support\TitleCase::from($client->name) }}</p>
-                                    <p class="text-meta text-ink-3 truncate">{{ trans_choice(':count active order|:count active orders', $client->active_orders_count, ['count' => $client->active_orders_count]) }}</p>
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="text-meta text-ink-3 shrink-0">{{ trans_choice(':count active order|:count active orders', $client->active_orders_count, ['count' => $client->active_orders_count]) }}</span>
+                                        @if($mainAddress !== '')
+                                            <span class="text-meta text-ink-3 shrink-0">·</span>
+                                            <button
+                                                type="button"
+                                                x-data="{ copied: false }"
+                                                @click.stop.prevent="
+                                                    const text = {{ \Illuminate\Support\Js::from($mainAddress) }};
+                                                    const done = () => {
+                                                        copied = true;
+                                                        $dispatch('toast', { message: @js(__('Address copied')), type: 'success' });
+                                                        setTimeout(() => copied = false, 2000);
+                                                    };
+                                                    const fallback = () => {
+                                                        const ta = document.createElement('textarea');
+                                                        ta.value = text;
+                                                        ta.style.position = 'fixed';
+                                                        ta.style.opacity = '0';
+                                                        document.body.appendChild(ta);
+                                                        ta.select();
+                                                        try { document.execCommand('copy'); } catch (e) {}
+                                                        document.body.removeChild(ta);
+                                                        done();
+                                                    };
+                                                    if (navigator.clipboard && window.isSecureContext) {
+                                                        navigator.clipboard.writeText(text).then(done).catch(fallback);
+                                                    } else {
+                                                        fallback();
+                                                    }
+                                                "
+                                                title="{{ __('Copy address') }}"
+                                                data-copy-address
+                                                class="inline-flex items-center gap-1 min-w-0 max-w-full rounded px-1.5 py-0.5 text-meta text-ink-2 bg-sunken hover:bg-line/60 hover:text-ink transition cursor-pointer select-none"
+                                            >
+                                                <x-lucide-map-pin class="w-3 h-3 shrink-0 text-ink-3" aria-hidden="true" />
+                                                <span class="truncate">{{ $mainAddress }}</span>
+                                                <template x-if="!copied">
+                                                    <x-lucide-copy class="w-2.5 h-2.5 shrink-0 opacity-60" aria-hidden="true" />
+                                                </template>
+                                                <template x-if="copied">
+                                                    <x-lucide-check class="w-2.5 h-2.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                                                </template>
+                                            </button>
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
                         @endforeach

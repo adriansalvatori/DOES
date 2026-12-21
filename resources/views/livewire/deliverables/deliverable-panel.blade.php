@@ -5,6 +5,10 @@
         uploading: '',
         progress: 0,
         uploadError: '',
+        commentAttachments: [],
+        commentUploading: '',
+        commentProgress: 0,
+        commentUploadError: '',
         init() {
             this.$watch('$wire.isOpen', (value) => {
                 this.open = Boolean(value);
@@ -13,10 +17,15 @@
                     window.KudosModalStack?.register('deliverable-panel', this.$el, () => this.close());
                     window.KudosModalStack?.bringToFront('deliverable-panel');
                 } else {
+                    this.clearCommentAttachments();
                     window.KudosModalStack?.unregister('deliverable-panel');
                 }
             });
-            this.$cleanup(() => window.KudosModalStack?.unregister('deliverable-panel'));
+            this.$watch('$wire.deliverableId', () => this.clearCommentAttachments());
+            this.$cleanup(() => {
+                this.clearCommentAttachments();
+                window.KudosModalStack?.unregister('deliverable-panel');
+            });
         },
         close() {
             this.open = false;
@@ -122,6 +131,91 @@
                 $wire.approvalEvidence = current ? `${current}, ${joined}` : joined;
             }
         },
+        uploadToDrive(file, sessionUrl, onProgress) {
+            return new Promise((resolve, reject) => {
+                const request = new XMLHttpRequest();
+                request.open('PUT', sessionUrl);
+                request.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+                request.upload.onprogress = (event) => onProgress(event.lengthComputable ? Math.round(event.loaded / event.total * 100) : 0);
+                request.onload = () => {
+                    try {
+                        const id = JSON.parse(request.responseText).id;
+                        request.status < 300 && id ? resolve(id) : reject(new Error('upload'));
+                    } catch (error) {
+                        reject(error);
+                    }
+                };
+                request.onerror = () => reject(new Error('upload'));
+                request.send(file);
+            });
+        },
+        async uploadCommentImages(fileList) {
+            this.commentUploadError = '';
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            for (const [index, rawFile] of Array.from(fileList || []).entries()) {
+                if (rawFile.type && ! rawFile.type.startsWith('image/')) { continue; }
+                const ext = ((rawFile.type || '').split('/')[1] || 'png').replace('jpeg', 'jpg');
+                const isGeneric = ! rawFile.name || /^image\.(png|jpe?g|webp|gif)$/i.test(rawFile.name);
+                const file = isGeneric
+                    ? new File([rawFile], `comment-image_${timestamp}_${index + 1}.${ext}`, { type: rawFile.type || 'image/png' })
+                    : rawFile;
+                this.commentUploading = file.name;
+                this.commentProgress = 0;
+                const session = await $wire.prepareUpload(file.name, file.type || 'image/png', file.size);
+                if (! session || ! session.url) {
+                    this.commentUploadError = $wire.noticeText || @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
+                    $wire.dismissNotice();
+                    break;
+                }
+                try {
+                    const driveFileId = await this.uploadToDrive(file, session.url, (pct) => { this.commentProgress = pct; });
+                    this.commentAttachments.push({
+                        driveFileId,
+                        name: file.name,
+                        previewUrl: URL.createObjectURL(file),
+                    });
+                } catch (error) {
+                    this.commentUploadError = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
+                    break;
+                }
+            }
+            this.commentUploading = '';
+            this.commentProgress = 0;
+        },
+        async pasteCommentImages(event) {
+            const clipboard = event.clipboardData || window.clipboardData;
+            if (! clipboard) { return; }
+            const images = [];
+            for (const item of Array.from(clipboard.items || [])) {
+                if (item.kind !== 'file' || ! (item.type || '').startsWith('image/')) { continue; }
+                const file = item.getAsFile();
+                if (file) { images.push(file); }
+            }
+            if (images.length === 0) { return; }
+            event.preventDefault();
+            await this.uploadCommentImages(images);
+        },
+        removeCommentAttachment(index) {
+            const removed = this.commentAttachments.splice(index, 1)[0];
+            if (removed?.previewUrl) { URL.revokeObjectURL(removed.previewUrl); }
+        },
+        clearCommentAttachments() {
+            for (const item of this.commentAttachments || []) {
+                if (item.previewUrl) { URL.revokeObjectURL(item.previewUrl); }
+            }
+            this.commentAttachments = [];
+            this.commentUploading = '';
+            this.commentProgress = 0;
+            this.commentUploadError = '';
+        },
+        async submitComment() {
+            if (this.commentUploading !== '') { return; }
+            const ids = this.commentAttachments.map((item) => item.driveFileId);
+            const posted = await $wire.addComment(ids);
+            if (posted) {
+                this.clearCommentAttachments();
+            }
+        },
         async uploadFileList(fileList) {
             this.uploadError = '';
             const uploadedNames = [];
@@ -135,22 +229,7 @@
                     break;
                 }
                 try {
-                    const driveFileId = await new Promise((resolve, reject) => {
-                        const request = new XMLHttpRequest();
-                        request.open('PUT', session.url);
-                        request.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-                        request.upload.onprogress = (event) => { this.progress = event.lengthComputable ? Math.round(event.loaded / event.total * 100) : 0; };
-                        request.onload = () => {
-                            try {
-                                const id = JSON.parse(request.responseText).id;
-                                request.status < 300 && id ? resolve(id) : reject(new Error('upload'));
-                            } catch (error) {
-                                reject(error);
-                            }
-                        };
-                        request.onerror = () => reject(new Error('upload'));
-                        request.send(file);
-                    });
+                    const driveFileId = await this.uploadToDrive(file, session.url, (pct) => { this.progress = pct; });
                     await $wire.finishUpload(driveFileId);
                     uploadedNames.push(file.name);
                 } catch (error) {
@@ -433,7 +512,7 @@
                         </div>
                     </section>
                 @endif
-                <x-media.viewer :files="$this->files" />
+                <x-media.viewer :files="$this->files->merge($this->comments->flatMap->media)->unique('id')->values()" />
 
                 {{-- Tabs --}}
                 <div class="mt-5 border-b border-line px-5">

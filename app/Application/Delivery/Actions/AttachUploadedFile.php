@@ -8,6 +8,7 @@ use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Support\DeliveryLog;
 use App\Models\Media;
 use App\Models\Order;
+use App\Models\OrderComment;
 use App\Models\User;
 use App\Services\GoogleDriveService;
 use App\Services\MediaLibraryService;
@@ -27,8 +28,13 @@ class AttachUploadedFile
         private DeliveryLog $log,
     ) {}
 
-    public function __invoke(Deliverable $deliverable, string $driveFileId, ?User $actor = null): Media
-    {
+    public function __invoke(
+        Deliverable $deliverable,
+        string $driveFileId,
+        ?User $actor = null,
+        ?OrderComment $comment = null,
+        bool $logEvent = true,
+    ): Media {
         $this->authorizeActor($actor, 'attachFile', $deliverable);
 
         $existing = Media::query()->where('order_id', $deliverable->getKey())->where('drive_file_id', $driveFileId)->first();
@@ -57,18 +63,21 @@ class AttachUploadedFile
         $media = Media::query()->create([
             'order_id' => $deliverable->getKey(),
             'client_id' => $order->client_id,
+            'order_comment_id' => $comment?->getKey(),
             'kind' => Media::KIND_FILE,
             'drive_file_id' => $driveFileId,
             'drive_folder_id' => $folderId,
             'name' => (string) ($file['name'] ?? $driveFileId),
             'mime_type' => $file['mimeType'] ?? null,
             'size' => isset($file['size']) ? (int) $file['size'] : null,
-            'source' => Media::SOURCE_UPLOAD,
+            'source' => $comment !== null ? Media::SOURCE_COMMENT : Media::SOURCE_UPLOAD,
             'uploaded_by' => $actor?->getKey(),
             'uploader_name' => $actor?->name,
         ]);
 
-        $this->log->record($deliverable, 'file_attached', $actor, null, $media->name, ['media_id' => $media->getKey()]);
+        if ($logEvent) {
+            $this->log->record($deliverable, 'file_attached', $actor, null, $media->name, ['media_id' => $media->getKey()]);
+        }
 
         return $media;
     }

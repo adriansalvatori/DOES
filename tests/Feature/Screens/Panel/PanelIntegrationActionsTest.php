@@ -273,4 +273,55 @@ class PanelIntegrationActionsTest extends TestCase
             ->call('prepareUpload', 'huge.mov', 'video/quicktime', 600 * 1048576)
             ->assertSet('noticeTone', 'danger');
     }
+
+    public function test_a_comment_can_attach_images_with_or_without_text(): void
+    {
+        $this->connectDrive();
+        $deliverable = $this->deliverable();
+        $user = $this->manager();
+        $folderId = app(MediaLibraryService::class)->folderForOrder(Order::query()->findOrFail($deliverable->id));
+        $uploadedFirst = app(GoogleDriveService::class)->uploadFile('PNG1', 'mockup.png', 'image/png', $folderId);
+        $uploadedSecond = app(GoogleDriveService::class)->uploadFile('PNG2', 'screenshot.png', 'image/png', $folderId);
+
+        $this->panel($user, $deliverable)
+            ->call('showTab', 'comments')
+            ->assertSeeHtml('data-comment-image-input')
+            ->set('newComment', 'See attached mockup')
+            ->call('addComment', [$uploadedFirst['id']])
+            ->assertSet('newComment', '')
+            ->assertSet('noticeText', 'Comment posted.')
+            ->assertSee('See attached mockup')
+            ->assertSeeHtml('data-comment-media');
+
+        $firstComment = OrderComment::query()->where('order_id', $deliverable->id)->firstOrFail();
+        $firstMedia = Media::query()->where('order_comment_id', $firstComment->id)->sole();
+        $this->assertSame(Media::SOURCE_COMMENT, $firstMedia->source);
+        $this->assertSame($uploadedFirst['id'], $firstMedia->drive_file_id);
+
+        // Image-only comment (empty text body) is also allowed when at least one image is attached.
+        $this->panel($user, $deliverable)
+            ->call('showTab', 'comments')
+            ->set('newComment', '   ')
+            ->call('addComment', [$uploadedSecond['id']])
+            ->assertSet('noticeText', 'Comment posted.');
+
+        $this->assertSame(2, OrderComment::query()->where('order_id', $deliverable->id)->count());
+        $this->assertSame(2, Media::query()->where('order_id', $deliverable->id)->where('source', Media::SOURCE_COMMENT)->count());
+    }
+
+    public function test_a_comment_rolls_back_if_an_attached_drive_file_is_from_another_folder(): void
+    {
+        $this->connectDrive();
+        $deliverable = $this->deliverable();
+        $stranger = app(GoogleDriveService::class)->uploadFile('SECRET', 'secret.png', 'image/png', 'some-other-folder');
+
+        $this->panel($this->manager(), $deliverable)
+            ->call('showTab', 'comments')
+            ->set('newComment', 'Look at this')
+            ->call('addComment', [$stranger['id']])
+            ->assertSet('noticeTone', 'danger');
+
+        $this->assertDatabaseCount('order_comments', 0);
+        $this->assertDatabaseCount('media', 0);
+    }
 }

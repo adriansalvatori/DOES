@@ -20,9 +20,87 @@
         piece: { name: '', size: '', material: '', quantity: '', phaseId: '', assigneeId: '{{ $workOrder->assignee_id ?? '' }}' },
         phase: { name: '', date: '' },
         attach: { deliverableId: '{{ $defaultAttachDeliverableId }}', uploading: '', progress: 0, error: '' },
-        comment: { deliverableId: '{{ $defaultAttachDeliverableId }}', body: '', submitting: false },
+        comment: { deliverableId: '{{ $defaultAttachDeliverableId }}', body: '', attachments: [], uploading: '', progress: 0, error: '', submitting: false },
         open(kind) { this.dialog = kind; },
         close() { this.dialog = null; },
+        uploadToDrive(file, sessionUrl, onProgress) {
+            return new Promise((resolve, reject) => {
+                const request = new XMLHttpRequest();
+                request.open('PUT', sessionUrl);
+                request.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+                request.upload.onprogress = (event) => onProgress(event.lengthComputable ? Math.round(event.loaded / event.total * 100) : 0);
+                request.onload = () => {
+                    try {
+                        const id = JSON.parse(request.responseText).id;
+                        request.status < 300 && id ? resolve(id) : reject(new Error('upload'));
+                    } catch (error) {
+                        reject(error);
+                    }
+                };
+                request.onerror = () => reject(new Error('upload'));
+                request.send(file);
+            });
+        },
+        async uploadCommentImages(fileList) {
+            const targetDeliverableId = Number(this.comment.deliverableId || '{{ $defaultAttachDeliverableId }}');
+            if (! targetDeliverableId) { return; }
+            this.comment.error = '';
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            for (const [index, rawFile] of Array.from(fileList || []).entries()) {
+                if (rawFile.type && ! rawFile.type.startsWith('image/')) { continue; }
+                const ext = ((rawFile.type || '').split('/')[1] || 'png').replace('jpeg', 'jpg');
+                const isGeneric = ! rawFile.name || /^image\.(png|jpe?g|webp|gif)$/i.test(rawFile.name);
+                const file = isGeneric
+                    ? new File([rawFile], `comment-image_${timestamp}_${index + 1}.${ext}`, { type: rawFile.type || 'image/png' })
+                    : rawFile;
+                this.comment.uploading = file.name;
+                this.comment.progress = 0;
+                const session = await $wire.prepareUpload(targetDeliverableId, file.name, file.type || 'image/png', file.size);
+                if (! session || ! session.url) {
+                    this.comment.error = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
+                    break;
+                }
+                try {
+                    const driveFileId = await this.uploadToDrive(file, session.url, (pct) => { this.comment.progress = pct; });
+                    this.comment.attachments.push({
+                        driveFileId,
+                        name: file.name,
+                        previewUrl: URL.createObjectURL(file),
+                    });
+                } catch (error) {
+                    this.comment.error = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
+                    break;
+                }
+            }
+            this.comment.uploading = '';
+            this.comment.progress = 0;
+        },
+        async pasteCommentImages(event) {
+            const clipboard = event.clipboardData || window.clipboardData;
+            if (! clipboard) { return; }
+            const images = [];
+            for (const item of Array.from(clipboard.items || [])) {
+                if (item.kind !== 'file' || ! (item.type || '').startsWith('image/')) { continue; }
+                const file = item.getAsFile();
+                if (file) { images.push(file); }
+            }
+            if (images.length === 0) { return; }
+            event.preventDefault();
+            await this.uploadCommentImages(images);
+        },
+        removeCommentAttachment(index) {
+            const removed = this.comment.attachments.splice(index, 1)[0];
+            if (removed?.previewUrl) { URL.revokeObjectURL(removed.previewUrl); }
+        },
+        clearCommentAttachments() {
+            for (const item of this.comment.attachments || []) {
+                if (item.previewUrl) { URL.revokeObjectURL(item.previewUrl); }
+            }
+            this.comment.attachments = [];
+            this.comment.uploading = '';
+            this.comment.progress = 0;
+            this.comment.error = '';
+        },
         async uploadFiles(input) {
             if (! this.attach.deliverableId) { return; }
             this.attach.error = '';
@@ -35,22 +113,7 @@
                     break;
                 }
                 try {
-                    const driveFileId = await new Promise((resolve, reject) => {
-                        const request = new XMLHttpRequest();
-                        request.open('PUT', session.url);
-                        request.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-                        request.upload.onprogress = (event) => { this.attach.progress = event.lengthComputable ? Math.round(event.loaded / event.total * 100) : 0; };
-                        request.onload = () => {
-                            try {
-                                const id = JSON.parse(request.responseText).id;
-                                request.status < 300 && id ? resolve(id) : reject(new Error('upload'));
-                            } catch (error) {
-                                reject(error);
-                            }
-                        };
-                        request.onerror = () => reject(new Error('upload'));
-                        request.send(file);
-                    });
+                    const driveFileId = await this.uploadToDrive(file, session.url, (pct) => { this.attach.progress = pct; });
                     await $wire.finishUpload(Number(this.attach.deliverableId), driveFileId);
                 } catch (error) {
                     this.attach.error = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
@@ -404,10 +467,10 @@
                       data-work-order-comment-form
                       x-on:submit.prevent="
                           const targetDeliverableId = Number(comment.deliverableId || '{{ $defaultAttachDeliverableId }}');
-                          if (comment.submitting || comment.body.trim() === '' || ! targetDeliverableId) { return; }
+                          if (comment.submitting || comment.uploading !== '' || (comment.body.trim() === '' && comment.attachments.length === 0) || ! targetDeliverableId) { return; }
                           comment.submitting = true;
-                          $wire.addComment(targetDeliverableId, comment.body)
-                              .then((posted) => { if (posted) { comment.body = ''; } })
+                          $wire.addComment(targetDeliverableId, comment.body, comment.attachments.map((item) => item.driveFileId))
+                              .then((posted) => { if (posted) { comment.body = ''; clearCommentAttachments(); } })
                               .finally(() => { comment.submitting = false; });
                       ">
                     <label class="sr-only" for="wo-comment-body">{{ __('Write a comment') }}</label>
@@ -416,23 +479,43 @@
                               rows="2"
                               maxlength="{{ \App\Application\Delivery\Actions\AddComment::MAX_LENGTH }}"
                               class="ui-input"
-                              placeholder="{{ __('Write a comment') }}"></textarea>
+                              placeholder="{{ __('Write a comment') }}"
+                              @paste="pasteCommentImages($event)"></textarea>
+                    <div x-show="comment.attachments.length > 0" x-cloak class="flex flex-wrap gap-2" data-work-order-comment-pending-images>
+                        <template x-for="(item, index) in comment.attachments" :key="item.driveFileId">
+                            <div class="relative h-16 w-16 overflow-hidden rounded-control border border-line bg-sunken">
+                                <img :src="item.previewUrl" :alt="item.name" class="h-full w-full object-cover">
+                                <button type="button" @click="removeCommentAttachment(index)" class="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-stone-950/75 text-white transition hover:bg-stone-950" aria-label="{{ __('Remove image') }}" title="{{ __('Remove image') }}">
+                                    <x-lucide-x class="h-3 w-3" aria-hidden="true" />
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+                    <div x-show="comment.uploading !== ''" x-cloak class="rounded-card border border-line px-3 py-1.5 text-meta text-ink-2" role="status">
+                        <span x-text="comment.uploading"></span> <span class="tabular-nums text-ink-3" x-text="comment.progress + '%'"></span>
+                    </div>
+                    <p x-show="comment.error !== ''" x-cloak x-text="comment.error" class="text-meta text-danger" role="alert"></p>
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        @if($attachDeliverables->count() > 1)
-                            <label class="flex items-center gap-2 text-meta text-ink-3">
-                                <span>{{ __('Deliverable') }}</span>
-                                <select x-model="comment.deliverableId" class="ui-select !h-7 !w-auto max-w-[16rem] text-meta">
-                                    @foreach($attachDeliverables as $option)
-                                        <option value="{{ $option->id }}">{{ $option->task_name }}</option>
-                                    @endforeach
-                                </select>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="ui-btn ui-btn-ghost ui-btn-sm cursor-pointer">
+                                <x-lucide-image class="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>{{ __('Attach image') }}</span>
+                                <input type="file" accept="image/*" multiple class="sr-only" data-work-order-comment-image-input @change="uploadCommentImages($event.target.files); $event.target.value = ''" :disabled="comment.uploading !== ''">
                             </label>
-                        @else
-                            <span></span>
-                        @endif
+                            @if($attachDeliverables->count() > 1)
+                                <label class="flex items-center gap-2 text-meta text-ink-3">
+                                    <span>{{ __('Deliverable') }}</span>
+                                    <select x-model="comment.deliverableId" class="ui-select !h-7 !w-auto max-w-[16rem] text-meta">
+                                        @foreach($attachDeliverables as $option)
+                                            <option value="{{ $option->id }}">{{ $option->task_name }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                            @endif
+                        </div>
                         <button type="submit"
                                 class="ui-btn ui-btn-primary ui-btn-sm"
-                                x-bind:disabled="comment.submitting || comment.body.trim() === '' || ! (comment.deliverableId || '{{ $defaultAttachDeliverableId }}')">
+                                x-bind:disabled="comment.submitting || comment.uploading !== '' || (comment.body.trim() === '' && comment.attachments.length === 0) || ! (comment.deliverableId || '{{ $defaultAttachDeliverableId }}')">
                             {{ __('Post comment') }}
                         </button>
                     </div>
@@ -457,7 +540,18 @@
                                     </div>
                                     <span class="tabular-nums">{{ $comment->created_at?->translatedFormat('j M Y, H:i') }}</span>
                                 </div>
-                                <div class="ui-markdown mt-1.5 text-body text-ink" data-comment-body>{{ \App\Support\CommentMarkdown::toHtml($comment->body) }}</div>
+                                @if(trim((string) $comment->body) !== '')
+                                    <div class="ui-markdown mt-1.5 text-body text-ink" data-comment-body>{{ \App\Support\CommentMarkdown::toHtml($comment->body) }}</div>
+                                @endif
+                                @if($comment->media->isNotEmpty())
+                                    <div class="mt-2 flex flex-wrap gap-2" data-comment-media>
+                                        @foreach($comment->media as $file)
+                                            <div class="w-16">
+                                                <x-media.tile :file="$file" wire:key="wo-comment-file-{{ $file->id }}" />
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
                             @else
                                 <div class="flex flex-wrap items-center justify-between gap-2 text-meta text-ink-3">
                                     <div class="flex min-w-0 flex-wrap items-center gap-2">

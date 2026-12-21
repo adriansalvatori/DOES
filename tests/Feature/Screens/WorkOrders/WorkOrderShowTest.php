@@ -17,17 +17,24 @@ use App\Domain\Delivery\Models\WorkOrder;
 use App\Livewire\WorkOrders\WorkOrderShow;
 use App\Models\Client;
 use App\Models\Media;
+use App\Models\Order;
 use App\Models\OrderComment;
 use App\Models\User;
+use App\Services\GoogleDriveService;
+use App\Services\MediaLibraryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
+use Tests\Feature\Media\FakesGoogleDrive;
 use Tests\TestCase;
 
 class WorkOrderShowTest extends TestCase
 {
-    use RefreshDatabase;
+    use FakesGoogleDrive, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -464,7 +471,7 @@ class WorkOrderShowTest extends TestCase
             ->assertSee('Attach file')
             ->assertSee('Download all')
             ->assertSee('2 files')
-            ->assertSeeInOrder(['First comment', 'logo-proof.pdf', 'logo-proof-v2.png', 'Latest comment']);
+            ->assertSeeInOrder(['Latest comment', 'logo-proof.pdf', 'logo-proof-v2.png', 'First comment']);
     }
 
     public function test_download_all_attachments_returns_not_found_when_work_order_has_no_files(): void
@@ -513,5 +520,48 @@ class WorkOrderShowTest extends TestCase
             ->assertDispatched('toast', type: 'error');
 
         $this->assertDatabaseCount('order_comments', 0);
+    }
+
+    public function test_comments_can_include_attached_images_from_work_order(): void
+    {
+        Cache::forget(GoogleDriveService::TOKEN_CACHE_KEY);
+        Http::preventStrayRequests();
+        $this->configureGoogleDrive();
+        Http::fake([
+            'www.googleapis.com/drive/v3/files/file-*' => function (Request $request) {
+                $id = basename(parse_url($request->url(), PHP_URL_PATH));
+                $file = $this->drive['files'][$id] ?? null;
+
+                return $file === null
+                    ? Http::response([], 404)
+                    : Http::response([
+                        'id' => $id,
+                        'name' => $file['name'],
+                        'mimeType' => $file['mimeType'],
+                        'size' => (string) strlen($file['content']),
+                        'parents' => [$file['parent']],
+                        'trashed' => $file['trashed'],
+                    ]);
+            },
+        ]);
+        Http::fake($this->googleDriveFakes());
+        $admin = User::factory()->admin()->create(['name' => 'Manager']);
+        $workOrder = $this->workOrder();
+        $deliverable = $this->piece($workOrder, DeliverableStatus::IN_DESIGN, ['task_name' => 'Menu board']);
+        $folderId = app(MediaLibraryService::class)->folderForOrder(Order::query()->findOrFail($deliverable->id));
+        $uploaded = app(GoogleDriveService::class)->uploadFile('PNG', 'proof-comment.png', 'image/png', $folderId);
+
+        Livewire::actingAs($admin)->test(WorkOrderShow::class, ['workOrder' => $workOrder])
+            ->assertSeeHtml('data-work-order-comment-image-input')
+            ->call('addComment', $deliverable->id, 'Check this detail', [$uploaded['id']])
+            ->assertDispatched('toast', message: 'Comment posted.')
+            ->assertSee('Check this detail')
+            ->assertSeeHtml('data-comment-media')
+            ->assertDontSee('1 file');
+
+        $comment = OrderComment::query()->where('order_id', $deliverable->id)->sole();
+        $media = Media::query()->where('order_comment_id', $comment->id)->sole();
+        $this->assertSame(Media::SOURCE_COMMENT, $media->source);
+        $this->assertSame('proof-comment.png', $media->name);
     }
 }
