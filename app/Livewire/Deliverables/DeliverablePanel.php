@@ -508,7 +508,7 @@ class DeliverablePanel extends Component
             'produced' => $this->attempt(fn () => app(MarkProduced::class)($deliverable, $actor), $action['label']),
             'approve' => $this->approveByReviewer(),
             'sendToClient' => $this->attempt(fn () => app(SendBatchToClient::class)($deliverable, $actor), __('Sent to the client.')),
-            'recordApproval' => $this->showTab('approval'),
+            'recordApproval' => $this->openClientApprovalModal(),
             'receipt' => $this->openSheet('receipt'),
         };
     }
@@ -543,6 +543,64 @@ class DeliverablePanel extends Component
         $note = trim($this->sheetNote);
 
         $this->finishSheet($this->attempt(fn () => app(RecordClientChanges::class)($deliverable, $note, auth()->user()), __('Client changes recorded; back in design.')));
+    }
+
+    public function openClientApprovalModal(): void
+    {
+        $deliverable = $this->deliverable;
+
+        if ($deliverable === null) {
+            return;
+        }
+
+        $subtitle = trim(implode(' · ', array_filter([
+            $deliverable->workOrder?->displayName(),
+            $deliverable->task_name,
+        ])));
+
+        $this->dispatch(
+            'board-transition-prompt',
+            wireId: $this->getId(),
+            kind: 'client_approval',
+            deliverableId: $deliverable->id,
+            targetStatus: DeliverableStatus::PRODUCTION_FILES->value,
+            title: __('Record client approval'),
+            subtitle: $subtitle,
+        );
+    }
+
+    public function recordClientApprovalAndMove(
+        int $deliverableId,
+        string $source,
+        bool $measurementsConfirmed,
+        bool $estimateApproved,
+        string $note = '',
+        string $evidence = '',
+        string $plannedDate = '',
+    ): void {
+        $deliverable = $this->deliverable;
+        $approvalSource = ApprovalSource::tryFrom($source);
+
+        if ($deliverable === null || $deliverable->id !== $deliverableId || ! in_array($approvalSource, [ApprovalSource::CLIENT, ApprovalSource::MANAGER], true)) {
+            $this->dispatch('toast', message: __('Choose how the client answered.'), type: 'error');
+
+            return;
+        }
+
+        $parsedPlannedDate = $plannedDate !== '' ? CarbonImmutable::createFromFormat('Y-m-d', $plannedDate) ?: null : null;
+
+        $this->attempt(function () use ($deliverable, $approvalSource, $measurementsConfirmed, $estimateApproved, $note, $evidence, $parsedPlannedDate): void {
+            app(RecordClientApproval::class)(
+                $deliverable,
+                $approvalSource,
+                $measurementsConfirmed,
+                $estimateApproved,
+                $this->blankToNull($note),
+                $this->blankToNull($evidence),
+                auth()->user(),
+                $parsedPlannedDate,
+            );
+        }, $measurementsConfirmed && $estimateApproved ? __('Client approval recorded.') : __('Client approval recorded; the missing items block this deliverable.'));
     }
 
     public function submitClientApproval(): void

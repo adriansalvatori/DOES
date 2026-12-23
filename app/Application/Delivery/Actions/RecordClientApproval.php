@@ -11,13 +11,16 @@ use App\Domain\Delivery\Exceptions\WorkflowException;
 use App\Domain\Delivery\Models\Approval;
 use App\Domain\Delivery\Models\Block;
 use App\Domain\Delivery\Models\Deliverable;
+use App\Domain\Delivery\Models\Task;
 use App\Domain\Delivery\Support\BlockOwnerResolver;
 use App\Domain\Delivery\Support\DeliveryLog;
 use App\Domain\Delivery\Workflow\ApprovalAdvancer;
 use App\Domain\Scheduling\SlaPolicy;
 use App\Infrastructure\Legacy\LegacyProjection;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Records the client's answer to a proof. With measurements and estimate confirmed the deliverable moves to production
@@ -34,6 +37,7 @@ class RecordClientApproval
         private ApprovalAdvancer $advancer,
         private BlockOwnerResolver $owners,
         private SlaPolicy $sla,
+        private RescheduleTask $rescheduleTask,
     ) {}
 
     public function __invoke(
@@ -44,6 +48,7 @@ class RecordClientApproval
         ?string $note = null,
         ?string $evidencePath = null,
         ?User $actor = null,
+        ?CarbonInterface $plannedDate = null,
     ): Approval {
         $this->authorizeActor($actor, 'recordClientApproval', $deliverable);
 
@@ -51,7 +56,7 @@ class RecordClientApproval
             throw WorkflowException::refused('The reviewer approves through the review step, not as the client.');
         }
 
-        return DB::transaction(function () use ($deliverable, $source, $measurementsConfirmed, $estimateApproved, $note, $evidencePath, $actor): Approval {
+        return DB::transaction(function () use ($deliverable, $source, $measurementsConfirmed, $estimateApproved, $note, $evidencePath, $actor, $plannedDate): Approval {
             $deliverable->refresh();
 
             if ($deliverable->status !== DeliverableStatus::CLIENT_REVIEW) {
@@ -88,6 +93,16 @@ class RecordClientApproval
             ]);
 
             $moved = $this->advancer->advanceIfApproved($deliverable, $actor);
+            if ($moved && $plannedDate !== null) {
+                $deliverable->tasks()
+                    ->whereNull('scheduled_date')
+                    ->get()
+                    ->each(function (Task $task) use ($plannedDate, $actor): void {
+                        if ($actor === null || Gate::forUser($actor)->allows('plan', $task)) {
+                            ($this->rescheduleTask)($task, $plannedDate, $actor);
+                        }
+                    });
+            }
             if (! $moved) {
                 $this->projection->project($deliverable);
             }

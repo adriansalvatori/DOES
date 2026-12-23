@@ -31,7 +31,11 @@
 @endphp
 
 <div
-    {{ $attributes->class(['group bg-surface border border-line rounded-card p-3 flex flex-col gap-1.5 cursor-pointer select-none transition hover:border-line-strong hover:shadow-menu active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold']) }}
+    {{ $attributes->class([
+        'group border border-line rounded-card p-3 flex flex-col gap-1.5 cursor-pointer select-none transition hover:border-line-strong hover:shadow-menu active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
+        'bg-transparent' => $hold !== null,
+        'bg-surface' => $hold === null,
+    ]) }}
     tabindex="0"
     draggable="true"
     @dragstart="$event.dataTransfer.setData('text/plain', '{{ $card->id }}')"

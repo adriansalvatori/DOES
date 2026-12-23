@@ -389,6 +389,8 @@ class CreateWorkOrderModal extends Component
             'fulfillmentMethods' => FulfillmentMethod::cases(),
             'flagOptions' => array_values(array_filter(DeliverableFlag::cases(), fn (DeliverableFlag $flag): bool => $flag !== DeliverableFlag::BALANCE_DUE)),
             'canSendDirectToProduction' => auth()->user()?->can('sendDirectToProduction', Deliverable::class) ?? false,
+            'todayDate' => now()->toDateString(),
+            'tomorrowDate' => now()->addDay()->toDateString(),
         ]);
     }
 

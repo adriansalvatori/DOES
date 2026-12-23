@@ -236,8 +236,20 @@
                         <div>
                             <label class="ui-label" for="cw-promised">{{ __('Promised date') }}</label>
                             <div class="flex items-center gap-2">
-                                <button type="button" wire:click="setPromisedPreset('today')" class="ui-btn ui-btn-secondary ui-btn-sm shrink-0">{{ __('Today') }}</button>
-                                <button type="button" wire:click="setPromisedPreset('tomorrow')" class="ui-btn ui-btn-secondary ui-btn-sm shrink-0">{{ __('Tomorrow') }}</button>
+                                <button
+                                    type="button"
+                                    wire:click="setPromisedPreset('today')"
+                                    aria-pressed="{{ $promisedDate === $todayDate ? 'true' : 'false' }}"
+                                    :aria-pressed="($wire.promisedDate === @js($todayDate)).toString()"
+                                    :class="{ 'ui-btn-primary': $wire.promisedDate === @js($todayDate), 'ui-btn-secondary': $wire.promisedDate !== @js($todayDate) }"
+                                    class="ui-btn ui-btn-sm shrink-0 {{ $promisedDate === $todayDate ? 'ui-btn-primary' : 'ui-btn-secondary' }}">{{ __('Today') }}</button>
+                                <button
+                                    type="button"
+                                    wire:click="setPromisedPreset('tomorrow')"
+                                    aria-pressed="{{ $promisedDate === $tomorrowDate ? 'true' : 'false' }}"
+                                    :aria-pressed="($wire.promisedDate === @js($tomorrowDate)).toString()"
+                                    :class="{ 'ui-btn-primary': $wire.promisedDate === @js($tomorrowDate), 'ui-btn-secondary': $wire.promisedDate !== @js($tomorrowDate) }"
+                                    class="ui-btn ui-btn-sm shrink-0 {{ $promisedDate === $tomorrowDate ? 'ui-btn-primary' : 'ui-btn-secondary' }}">{{ __('Tomorrow') }}</button>
                                 <input id="cw-promised" type="date" wire:model="promisedDate" class="ui-input min-w-0">
                             </div>
                             @error('promisedDate') <span class="mt-1 block text-meta text-danger">{{ $message }}</span> @enderror

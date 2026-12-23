@@ -281,15 +281,20 @@ class DeliverablePanelTest extends TestCase
         $this->assertSame('mail-123', $approval->evidence_path);
     }
 
-    public function test_client_approval_defaults_to_measurements_and_estimate_checked_and_supports_pasting_files_in_note(): void
+    public function test_client_approval_opens_transition_modal_from_primary_action_and_records_approval(): void
     {
         $deliverable = $this->deliverable(DeliverableStatus::CLIENT_REVIEW);
+        $manager = $this->manager();
 
-        $this->panel($this->manager(), $deliverable)
-            ->call('showTab', 'approval')
+        $this->panel($manager, $deliverable)
             ->assertSet('measurementsConfirmed', true)
             ->assertSet('estimateApproved', true)
-            ->assertSeeHtml('pasteApprovalFiles($event)');
+            ->call('runPrimary')
+            ->assertDispatched('board-transition-prompt', kind: 'client_approval', deliverableId: $deliverable->id, targetStatus: DeliverableStatus::PRODUCTION_FILES->value)
+            ->call('recordClientApprovalAndMove', $deliverable->id, 'client', true, true, 'Approved via modal', 'mail-456')
+            ->assertSee('Client approval recorded.');
+
+        $this->assertSame(DeliverableStatus::PRODUCTION_FILES, $deliverable->fresh()->status);
     }
 
     public function test_client_approval_without_measurements_raises_a_block_instead_of_moving(): void
@@ -323,11 +328,15 @@ class DeliverablePanelTest extends TestCase
         $this->assertSame(DeliverableStatus::IN_DESIGN, $deliverable->fresh()->status);
     }
 
-    public function test_the_primary_action_in_client_review_opens_the_approval_tab(): void
+    public function test_the_primary_action_in_client_review_opens_the_approval_modal(): void
     {
         $deliverable = $this->deliverable(DeliverableStatus::CLIENT_REVIEW);
 
-        $this->panel($this->manager(), $deliverable)->assertSee('Record client approval')->call('runPrimary')->assertSet('tab', 'approval');
+        $this->panel($this->manager(), $deliverable)
+            ->assertSee('Record client approval')
+            ->call('runPrimary')
+            ->assertSet('tab', 'tasks')
+            ->assertDispatched('board-transition-prompt', kind: 'client_approval', deliverableId: $deliverable->id);
     }
 
     public function test_block_and_resolve(): void

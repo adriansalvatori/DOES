@@ -70,43 +70,14 @@
         @endif
 
         @if($inClientReview && $block === null && $hold === null && ($can['recordClientApproval'] || $can['recordClientChanges']))
-            <form wire:submit="submitClientApproval" class="mt-3 space-y-3 rounded-card border border-line p-3" data-client-approval-form>
-                <p class="text-body font-medium text-ink">{{ __('Record the client\'s answer') }}</p>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="ui-label" for="dp-source">{{ __('Source') }}</label>
-                        <select id="dp-source" wire:model="approvalSource" class="ui-select">
-                            <option value="{{ \App\Domain\Delivery\Enums\ApprovalSource::CLIENT->value }}">{{ __('The client answered') }}</option>
-                            <option value="{{ \App\Domain\Delivery\Enums\ApprovalSource::MANAGER->value }}">{{ __('A manager approved for the client') }}</option>
-                        </select>
-                        @error('approvalSource') <span class="mt-1 block text-meta text-danger">{{ $message }}</span> @enderror
-                    </div>
-                    <div class="space-y-1.5 pt-6">
-                        <label class="flex items-center gap-2 text-body text-ink-2"><input type="checkbox" wire:model="measurementsConfirmed" class="rounded border-line"><span>{{ __('Measurements confirmed') }}</span></label>
-                        <label class="flex items-center gap-2 text-body text-ink-2"><input type="checkbox" wire:model="estimateApproved" class="rounded border-line"><span>{{ __('Estimate approved') }}</span></label>
-                    </div>
-                </div>
-                <div>
-                    <label class="ui-label" for="dp-approval-note">{{ __('Note') }}</label>
-                    <textarea id="dp-approval-note" rows="2" wire:model="approvalNote" @paste="pasteApprovalFiles($event)" class="ui-input" placeholder="{{ __('Write a note or paste a supporting file...') }}"></textarea>
-                    <div x-show="uploading !== ''" x-cloak class="mt-2 rounded-card border border-line px-3 py-2 text-body text-ink-2" role="status">
-                        <span x-text="uploading"></span> <span class="tabular-nums text-ink-3" x-text="progress + '%'"></span>
-                    </div>
-                    <p x-show="uploadError !== ''" x-cloak x-text="uploadError" class="mt-2 text-body text-danger" role="alert"></p>
-                </div>
-                <div>
-                    <label class="ui-label" for="dp-evidence">{{ __('Evidence (link or file name)') }}</label>
-                    <input id="dp-evidence" type="text" wire:model="approvalEvidence" class="ui-input">
-                </div>
-                <div class="flex items-center gap-2">
-                    @if($can['recordClientApproval'])
-                        <button type="submit" class="ui-btn ui-btn-primary ui-btn-sm" wire:loading.attr="disabled" wire:target="submitClientApproval">{{ __('Record client approval') }}</button>
-                    @endif
-                    @if($can['recordClientChanges'])
-                        <button type="button" wire:click="openSheet('clientChanges')" class="ui-btn ui-btn-secondary ui-btn-sm">{{ __('The client asked for changes') }}</button>
-                    @endif
-                </div>
-            </form>
+            <div class="mt-3 flex flex-wrap items-center gap-2" data-client-approval-actions>
+                @if($can['recordClientApproval'])
+                    <button type="button" wire:click="openClientApprovalModal" class="ui-btn ui-btn-primary ui-btn-sm">{{ __('Record client approval') }}</button>
+                @endif
+                @if($can['recordClientChanges'])
+                    <button type="button" wire:click="openSheet('clientChanges')" class="ui-btn ui-btn-secondary ui-btn-sm">{{ __('The client asked for changes') }}</button>
+                @endif
+            </div>
         @endif
     </section>
 </div>

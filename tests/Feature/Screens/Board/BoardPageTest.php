@@ -108,7 +108,17 @@ class BoardPageTest extends DeliveryTestCase
 
         Livewire::actingAs($this->manager())->test(BoardPage::class)
             ->assertSee('On hold · No response')
-            ->assertSee('Planned today');
+            ->assertSee('Planned today')
+            ->assertSeeHtml('bg-transparent');
+    }
+
+    public function test_non_held_cards_have_surface_fill(): void
+    {
+        $this->deliverable(DeliverableStatus::CLIENT_REVIEW, ['task_name' => 'Active review card']);
+
+        Livewire::actingAs($this->manager())->test(BoardPage::class)
+            ->assertSee('Active review card')
+            ->assertDontSeeHtml('bg-transparent');
     }
 
     public function test_the_area_tabs_show_their_own_columns(): void
@@ -470,5 +480,129 @@ class BoardPageTest extends DeliveryTestCase
             ->assertSet('designer', (string) $bea->id)
             ->assertSee('Bea card')
             ->assertDontSee('Ana card');
+    }
+
+    public function test_moving_from_client_review_to_production_files_prompts_for_client_approval_and_advances(): void
+    {
+        $deliverable = $this->deliverable(DeliverableStatus::CLIENT_REVIEW, ['task_name' => 'Approval needed']);
+        $manager = $this->manager();
+
+        $this->board($manager)
+            ->call('move', $deliverable->id, DeliverableStatus::PRODUCTION_FILES->value)
+            ->assertDispatched('board-transition-prompt', kind: 'client_approval', deliverableId: $deliverable->id, targetStatus: DeliverableStatus::PRODUCTION_FILES->value)
+            ->assertNotDispatched('toast');
+
+        $this->board($manager)
+            ->call('recordClientApprovalAndMove', $deliverable->id, 'client', true, true, 'Approved by email', 'email-123', '2026-12-23')
+            ->assertDispatched('board-refresh.'.DeliverableStatus::CLIENT_REVIEW->value)
+            ->assertDispatched('board-refresh.'.DeliverableStatus::PRODUCTION_FILES->value);
+
+        $fresh = $deliverable->fresh();
+        $this->assertSame(DeliverableStatus::PRODUCTION_FILES, $fresh->status);
+        $this->assertSame('2026-12-23', $fresh->tasks()->whereNotNull('scheduled_date')->value('scheduled_date')?->toDateString());
+    }
+
+    public function test_client_approval_without_planned_date_leaves_next_task_unscheduled(): void
+    {
+        $deliverable = $this->deliverable(DeliverableStatus::CLIENT_REVIEW);
+
+        $this->board($this->manager())
+            ->call('recordClientApprovalAndMove', $deliverable->id, 'client', true, true, '', '', '');
+
+        $fresh = $deliverable->fresh();
+        $this->assertSame(DeliverableStatus::PRODUCTION_FILES, $fresh->status);
+        $this->assertSame(0, $fresh->tasks()->whereNotNull('scheduled_date')->count());
+    }
+
+    public function test_moving_a_blocked_card_forward_prompts_to_resolve_and_moves(): void
+    {
+        $deliverable = $this->deliverable(DeliverableStatus::IN_DESIGN);
+        Block::factory()->create(['deliverable_id' => $deliverable->id, 'reason' => BlockReason::MISSING_MEASUREMENTS]);
+        $manager = $this->manager();
+
+        $this->board($manager)
+            ->call('move', $deliverable->id, DeliverableStatus::INTERNAL_REVIEW->value)
+            ->assertDispatched('board-transition-prompt', kind: 'resolve_and_move', deliverableId: $deliverable->id, targetStatus: DeliverableStatus::INTERNAL_REVIEW->value);
+
+        $this->board($manager)
+            ->call('resolveAndMove', $deliverable->id, DeliverableStatus::INTERNAL_REVIEW->value, 'Measurements arrived');
+
+        $fresh = $deliverable->fresh();
+        $this->assertSame(DeliverableStatus::INTERNAL_REVIEW, $fresh->status);
+        $this->assertNull($fresh->openBlock);
+    }
+
+    public function test_moving_a_held_card_forward_prompts_to_resume_and_moves(): void
+    {
+        $deliverable = $this->deliverable(DeliverableStatus::IN_DESIGN);
+        Hold::factory()->create(['deliverable_id' => $deliverable->id, 'reason' => HoldReason::PAUSED]);
+        $manager = $this->manager();
+
+        $this->board($manager)
+            ->call('move', $deliverable->id, DeliverableStatus::INTERNAL_REVIEW->value)
+            ->assertDispatched('board-transition-prompt', kind: 'resume_and_move', deliverableId: $deliverable->id, targetStatus: DeliverableStatus::INTERNAL_REVIEW->value);
+
+        $this->board($manager)
+            ->call('resumeAndMove', $deliverable->id, DeliverableStatus::INTERNAL_REVIEW->value);
+
+        $fresh = $deliverable->fresh();
+        $this->assertSame(DeliverableStatus::INTERNAL_REVIEW, $fresh->status);
+        $this->assertNull($fresh->openHold);
+    }
+
+    public function test_moving_from_internal_review_to_client_review_prompts_to_approve_and_send(): void
+    {
+        $deliverable = $this->deliverable(DeliverableStatus::INTERNAL_REVIEW);
+        $manager = $this->manager();
+
+        $this->board($manager)
+            ->call('move', $deliverable->id, DeliverableStatus::CLIENT_REVIEW->value)
+            ->assertDispatched('board-transition-prompt', kind: 'send_to_client', deliverableId: $deliverable->id, needsReviewerApproval: true)
+            ->assertNotDispatched('toast');
+
+        $this->board($manager)
+            ->call('sendToClientAndMove', $deliverable->id, 'Looks good')
+            ->assertDispatched('board-refresh.'.DeliverableStatus::INTERNAL_REVIEW->value)
+            ->assertDispatched('board-refresh.'.DeliverableStatus::CLIENT_REVIEW->value);
+
+        $this->assertSame(DeliverableStatus::CLIENT_REVIEW, $deliverable->fresh()->status);
+    }
+
+    public function test_moving_from_internal_review_or_client_review_back_to_design_requires_a_comment(): void
+    {
+        $manager = $this->manager();
+        $internal = $this->deliverable(DeliverableStatus::INTERNAL_REVIEW);
+        $client = $this->deliverable(DeliverableStatus::CLIENT_REVIEW);
+
+        $this->board($manager)
+            ->call('move', $internal->id, DeliverableStatus::IN_DESIGN->value)
+            ->assertDispatched('board-transition-prompt', kind: 'send_back_to_design', deliverableId: $internal->id, sourceStatus: DeliverableStatus::INTERNAL_REVIEW->value);
+
+        $this->board($manager)
+            ->call('sendBackToDesign', $internal->id, '   ')
+            ->assertDispatched('toast', type: 'error');
+        $this->assertSame(DeliverableStatus::INTERNAL_REVIEW, $internal->fresh()->status);
+
+        $this->board($manager)
+            ->call('sendBackToDesign', $internal->id, 'Fix logo alignment');
+        $this->assertSame(DeliverableStatus::IN_DESIGN, $internal->fresh()->status);
+
+        $this->board($manager)
+            ->call('move', $client->id, DeliverableStatus::IN_DESIGN->value)
+            ->assertDispatched('board-transition-prompt', kind: 'send_back_to_design', deliverableId: $client->id, sourceStatus: DeliverableStatus::CLIENT_REVIEW->value);
+
+        $this->board($manager)
+            ->call('sendBackToDesign', $client->id, 'Client requested larger font');
+        $this->assertSame(DeliverableStatus::IN_DESIGN, $client->fresh()->status);
+    }
+
+    public function test_moving_from_fulfillment_to_done_without_receipt_prompts_receive_modal(): void
+    {
+        $deliverable = $this->deliverable(DeliverableStatus::FULFILLMENT);
+
+        $this->board($this->manager())
+            ->call('move', $deliverable->id, DeliverableStatus::DONE->value)
+            ->assertDispatched('board-receive', scope: 'deliverable', id: $deliverable->id, count: 1)
+            ->assertNotDispatched('toast');
     }
 }

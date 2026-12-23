@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Board;
 
+use App\Application\Delivery\Actions\ApproveByReviewer;
 use App\Application\Delivery\Actions\BlockDeliverable;
 use App\Application\Delivery\Actions\DuplicateDeliverable;
 use App\Application\Delivery\Actions\LogReceipt;
@@ -9,10 +10,15 @@ use App\Application\Delivery\Actions\MarkProduced;
 use App\Application\Delivery\Actions\MoveDeliverable;
 use App\Application\Delivery\Actions\PullToProduction;
 use App\Application\Delivery\Actions\PutOnHold;
+use App\Application\Delivery\Actions\RecordClientApproval;
+use App\Application\Delivery\Actions\RecordClientChanges;
+use App\Application\Delivery\Actions\RequestChangesByReviewer;
 use App\Application\Delivery\Actions\ResolveBlock;
 use App\Application\Delivery\Actions\Resume;
+use App\Application\Delivery\Actions\SendBatchToClient;
 use App\Application\Delivery\Actions\StartProduction;
 use App\Application\Delivery\Actions\TrashDeliverable;
+use App\Domain\Delivery\Enums\ApprovalSource;
 use App\Domain\Delivery\Enums\Area;
 use App\Domain\Delivery\Enums\BlockReason;
 use App\Domain\Delivery\Enums\DeliverableFlag;
@@ -23,12 +29,15 @@ use App\Domain\Delivery\Exceptions\WorkflowException;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\WorkOrder;
 use App\Domain\Delivery\Support\Roles;
+use App\Domain\Delivery\Workflow\DeliverableWorkflow;
+use App\Domain\Delivery\Workflow\TransitionReason;
 use App\Models\Client;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -204,12 +213,280 @@ class BoardPage extends Component
     public function move(int $deliverableId, string $status): void
     {
         $target = DeliverableStatus::tryFrom($status);
+        $actor = auth()->user();
 
         if ($target === null) {
             return;
         }
 
-        $this->run($deliverableId, fn (Deliverable $deliverable, User $actor) => app(MoveDeliverable::class)($deliverable, $target, $actor), __('Moved to :status.', ['status' => $target->label()]));
+        $deliverable = Deliverable::query()->with(['openBlock', 'openHold', 'workOrder.client'])->find($deliverableId);
+
+        if ($deliverable === null || $actor === null) {
+            $this->dispatch('toast', message: __('This deliverable no longer exists.'), type: 'error');
+
+            return;
+        }
+
+        $from = $deliverable->status;
+        BoardSnapshot::flush();
+
+        if ($this->promptBeforeMove($deliverable, $from, $target, $actor)) {
+            $this->refreshColumns([$from]);
+
+            return;
+        }
+
+        try {
+            app(MoveDeliverable::class)($deliverable, $target, $actor);
+        } catch (WorkflowException $exception) {
+            if ($this->promptForMissingPrerequisite($deliverable, $from, $target, $actor)) {
+                $this->refreshColumns([$from]);
+
+                return;
+            }
+
+            $this->dispatch('toast', message: $exception->getMessage(), type: 'error');
+            $this->refreshColumns([$from]);
+
+            return;
+        } catch (AuthorizationException) {
+            $this->dispatch('toast', message: __('You are not allowed to do this.'), type: 'error');
+            $this->refreshColumns([$from]);
+
+            return;
+        }
+
+        $this->refreshColumns([$from, $deliverable->fresh()?->status ?? $from]);
+        $this->dispatch('toast', message: __('Moved to :status.', ['status' => $target->label()]));
+    }
+
+    #[Renderless]
+    public function recordClientApprovalAndMove(
+        int $deliverableId,
+        string $source,
+        bool $measurementsConfirmed,
+        bool $estimateApproved,
+        string $note = '',
+        string $evidence = '',
+        string $plannedDate = '',
+    ): void {
+        $approvalSource = ApprovalSource::tryFrom($source);
+
+        if (! in_array($approvalSource, [ApprovalSource::CLIENT, ApprovalSource::MANAGER], true)) {
+            $this->dispatch('toast', message: __('Choose how the client answered.'), type: 'error');
+
+            return;
+        }
+
+        $parsedPlannedDate = $plannedDate !== '' ? CarbonImmutable::createFromFormat('Y-m-d', $plannedDate) ?: null : null;
+
+        $this->run(
+            $deliverableId,
+            fn (Deliverable $deliverable, User $actor) => app(RecordClientApproval::class)(
+                $deliverable,
+                $approvalSource,
+                $measurementsConfirmed,
+                $estimateApproved,
+                $this->noteOrNull($note),
+                $this->noteOrNull($evidence),
+                $actor,
+                $parsedPlannedDate,
+            ),
+            $measurementsConfirmed && $estimateApproved
+                ? __('Client approval recorded.')
+                : __('Client approval recorded; the missing items block this deliverable.'),
+        );
+    }
+
+    #[Renderless]
+    public function resolveAndMove(int $deliverableId, string $status, string $note = ''): void
+    {
+        $target = DeliverableStatus::tryFrom($status);
+
+        if ($target === null) {
+            return;
+        }
+
+        $this->run($deliverableId, function (Deliverable $deliverable, User $actor) use ($target, $note): void {
+            $block = $deliverable->openBlock;
+
+            if ($block === null) {
+                throw WorkflowException::refused('This deliverable is not blocked.');
+            }
+
+            DB::transaction(function () use ($block, $deliverable, $target, $note, $actor): void {
+                app(ResolveBlock::class)($block, $this->noteOrNull($note), $actor);
+                app(MoveDeliverable::class)($deliverable->fresh(), $target, $actor);
+            });
+        }, __('Moved to :status.', ['status' => $target->label()]));
+    }
+
+    #[Renderless]
+    public function resumeAndMove(int $deliverableId, string $status): void
+    {
+        $target = DeliverableStatus::tryFrom($status);
+
+        if ($target === null) {
+            return;
+        }
+
+        $this->run($deliverableId, function (Deliverable $deliverable, User $actor) use ($target): void {
+            DB::transaction(function () use ($deliverable, $target, $actor): void {
+                app(Resume::class)($deliverable, $actor);
+                app(MoveDeliverable::class)($deliverable->fresh(), $target, $actor);
+            });
+        }, __('Moved to :status.', ['status' => $target->label()]));
+    }
+
+    #[Renderless]
+    public function sendToClientAndMove(int $deliverableId, string $note = ''): void
+    {
+        $this->run($deliverableId, function (Deliverable $deliverable, User $actor) use ($note): void {
+            DB::transaction(function () use ($deliverable, $note, $actor): void {
+                $hasReviewerApproval = $deliverable->approvals()->standing()
+                    ->whereIn('source', [ApprovalSource::REVIEWER->value, ApprovalSource::MANAGER->value])
+                    ->exists();
+
+                if (! $hasReviewerApproval) {
+                    app(ApproveByReviewer::class)($deliverable, $this->noteOrNull($note), $actor);
+                }
+
+                app(SendBatchToClient::class)($deliverable->fresh(), $actor);
+            });
+        }, __('Sent to the client.'));
+    }
+
+    #[Renderless]
+    public function sendBackToDesign(int $deliverableId, string $note = ''): void
+    {
+        $trimmed = trim($note);
+
+        if ($trimmed === '') {
+            $this->dispatch('toast', message: __('Say why it is going back to design.'), type: 'error');
+
+            return;
+        }
+
+        $this->run($deliverableId, function (Deliverable $deliverable, User $actor) use ($trimmed): void {
+            if ($deliverable->status === DeliverableStatus::INTERNAL_REVIEW) {
+                app(RequestChangesByReviewer::class)($deliverable, $trimmed, $actor);
+
+                return;
+            }
+
+            if ($deliverable->status === DeliverableStatus::CLIENT_REVIEW) {
+                app(RecordClientChanges::class)($deliverable, $trimmed, $actor);
+
+                return;
+            }
+
+            throw WorkflowException::refused('Only work in review can be sent back to design with changes.');
+        }, __('Sent back to design.'));
+    }
+
+    private function promptBeforeMove(Deliverable $deliverable, DeliverableStatus $from, DeliverableStatus $target, User $actor): bool
+    {
+        if ($target !== DeliverableStatus::IN_DESIGN) {
+            return false;
+        }
+
+        $subtitle = trim(implode(' · ', array_filter([
+            $deliverable->workOrder?->displayName(),
+            $deliverable->task_name,
+        ])));
+
+        if ($from === DeliverableStatus::INTERNAL_REVIEW && Gate::forUser($actor)->allows('requestChangesByReviewer', $deliverable)) {
+            $this->dispatch(
+                'board-transition-prompt',
+                wireId: $this->getId(),
+                kind: 'send_back_to_design',
+                deliverableId: $deliverable->id,
+                targetStatus: $target->value,
+                sourceStatus: $from->value,
+                title: __('Send back to design'),
+                subtitle: $subtitle,
+            );
+
+            return true;
+        }
+
+        if ($from === DeliverableStatus::CLIENT_REVIEW && Gate::forUser($actor)->allows('recordClientChanges', $deliverable)) {
+            $this->dispatch(
+                'board-transition-prompt',
+                wireId: $this->getId(),
+                kind: 'send_back_to_design',
+                deliverableId: $deliverable->id,
+                targetStatus: $target->value,
+                sourceStatus: $from->value,
+                title: __('Client requested changes'),
+                subtitle: $subtitle,
+            );
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private function promptForMissingPrerequisite(Deliverable $deliverable, DeliverableStatus $from, DeliverableStatus $target, User $actor): bool
+    {
+        $rule = DeliverableWorkflow::ruleFor($from, $target, TransitionReason::MANUAL);
+
+        if ($rule === null || ($rule === DeliverableWorkflow::RULE_MANAGER && ! Roles::isManager($actor))) {
+            return false;
+        }
+
+        $subtitle = trim(implode(' · ', array_filter([
+            $deliverable->workOrder?->displayName(),
+            $deliverable->task_name,
+        ])));
+
+        if ($rule === DeliverableWorkflow::RULE_FORWARD && $deliverable->isBlocked() && Gate::forUser($actor)->allows('resolveBlock', $deliverable)) {
+            $this->dispatch('board-transition-prompt', wireId: $this->getId(), kind: 'resolve_and_move', deliverableId: $deliverable->id, targetStatus: $target->value, title: __('Resolve block & move'), subtitle: $subtitle);
+
+            return true;
+        }
+
+        if ($rule === DeliverableWorkflow::RULE_FORWARD && $deliverable->isOnHold() && Gate::forUser($actor)->allows('resume', $deliverable)) {
+            $this->dispatch('board-transition-prompt', wireId: $this->getId(), kind: 'resume_and_move', deliverableId: $deliverable->id, targetStatus: $target->value, title: __('Resume & move'), subtitle: $subtitle);
+
+            return true;
+        }
+
+        if ($from === DeliverableStatus::INTERNAL_REVIEW && $target === DeliverableStatus::CLIENT_REVIEW && Gate::forUser($actor)->allows('sendBatchToClient', $deliverable)) {
+            $hasReviewerApproval = $deliverable->approvals()->standing()
+                ->whereIn('source', [ApprovalSource::REVIEWER->value, ApprovalSource::MANAGER->value])
+                ->exists();
+
+            if ($hasReviewerApproval || Gate::forUser($actor)->allows('approveByReviewer', $deliverable)) {
+                $this->dispatch(
+                    'board-transition-prompt',
+                    wireId: $this->getId(),
+                    kind: 'send_to_client',
+                    deliverableId: $deliverable->id,
+                    targetStatus: $target->value,
+                    needsReviewerApproval: ! $hasReviewerApproval,
+                    title: $hasReviewerApproval ? __('Send to client') : __('Approve & send to client'),
+                    subtitle: $subtitle,
+                );
+
+                return true;
+            }
+        }
+
+        if ($from === DeliverableStatus::CLIENT_REVIEW && $target === DeliverableStatus::PRODUCTION_FILES && Gate::forUser($actor)->allows('recordClientApproval', $deliverable)) {
+            $this->dispatch('board-transition-prompt', wireId: $this->getId(), kind: 'client_approval', deliverableId: $deliverable->id, targetStatus: $target->value, title: __('Record client approval'), subtitle: $subtitle);
+
+            return true;
+        }
+
+        if ($from === DeliverableStatus::FULFILLMENT && $target === DeliverableStatus::DONE && ! $deliverable->receipts()->exists() && Gate::forUser($actor)->allows('logReceipt', $deliverable)) {
+            $this->dispatch('board-receive', scope: 'deliverable', id: $deliverable->id, count: 1);
+
+            return true;
+        }
+
+        return false;
     }
 
     #[Renderless]

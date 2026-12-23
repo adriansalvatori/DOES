@@ -15,6 +15,7 @@ use App\Models\Client;
 use App\Models\ClientLocation;
 use App\Models\Contact;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -171,6 +172,24 @@ class CreateWorkOrderModalTest extends TestCase
         $this->assertTrue($deliverables->every(fn (Deliverable $each): bool => $each->assignee_id === $designer->id && $each->trello_card_url === 'https://trello.com/c/abc'));
         $this->assertSame('Phase 3', Phase::where('work_order_id', $workOrder->id)->value('name'));
         $this->assertTrue($deliverables->every(fn (Deliverable $each): bool => $each->phase_id !== null));
+    }
+
+    public function test_promised_date_preset_buttons_reflect_the_selected_date(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-25 10:00:00'));
+
+        $component = $this->modal();
+
+        $component
+            ->assertDontSeeHtml('ui-btn ui-btn-sm shrink-0 ui-btn-primary')
+            ->call('setPromisedPreset', 'tomorrow')
+            ->assertSeeHtml('aria-pressed="true"')
+            ->assertSeeHtml('ui-btn ui-btn-sm shrink-0 ui-btn-primary')
+            ->call('setPromisedPreset', 'today')
+            ->assertSeeHtml('aria-pressed="true"')
+            ->assertSeeHtml('ui-btn ui-btn-sm shrink-0 ui-btn-primary')
+            ->set('promisedDate', '2026-12-01')
+            ->assertDontSeeHtml('ui-btn ui-btn-sm shrink-0 ui-btn-primary');
     }
 
     public function test_description_is_saved_separately_and_does_not_create_a_deliverable_automatically(): void

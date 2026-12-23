@@ -344,6 +344,7 @@
 
     <!-- Global work order panel (opened with open-deliverable) -->
     <livewire:deliverables.deliverable-panel />
+    <x-board.transition-modal />
 
     <!-- Legacy flyouts still fire open-order-detail {orderId}; the id is the same row, so reopen it in the panel -->
     <div x-data @open-order-detail.window="$dispatch('open-deliverable', { deliverableId: $event.detail?.orderId })" class="hidden" aria-hidden="true"></div>
