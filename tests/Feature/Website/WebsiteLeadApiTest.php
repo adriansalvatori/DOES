@@ -89,7 +89,7 @@ class WebsiteLeadApiTest extends TestCase
         $this->configureGoogleDrive();
         $this->fakeGoogleDrive();
         $this->send('/api/website/leads', json_encode($this->lead()))->assertCreated();
-        $path = '/api/website/leads/'.self::ID.'/files/01.png';
+        $path = '/api/website/leads/'.self::ID.'/files/01-png';
 
         $this->send($path, (string) base64_decode(self::PNG))->assertCreated();
         $this->send($path, (string) base64_decode(self::PNG))->assertOk();
@@ -105,13 +105,13 @@ class WebsiteLeadApiTest extends TestCase
     public function test_a_file_waits_while_drive_is_not_connected_and_other_types_are_refused(): void
     {
         $this->send('/api/website/leads', json_encode($this->lead()))->assertCreated();
-        $path = '/api/website/leads/'.self::ID.'/files/01.png';
+        $path = '/api/website/leads/'.self::ID.'/files/01-png';
         $this->send($path, (string) base64_decode(self::PNG))->assertServiceUnavailable();
 
         $this->configureGoogleDrive();
         $this->fakeGoogleDrive();
         $this->send($path, '<?php echo 1;')->assertUnprocessable();
-        $this->send('/api/website/leads/'.self::ID.'/files/09.png', (string) base64_decode(self::PNG))->assertNotFound();
+        $this->send('/api/website/leads/'.self::ID.'/files/09-png', (string) base64_decode(self::PNG))->assertNotFound();
         $this->assertFalse(Lead::sole()->files[0]->hasArrived());
     }
 

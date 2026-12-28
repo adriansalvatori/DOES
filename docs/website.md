@@ -6,7 +6,7 @@ documented in its own repository (`docs/does.md`).
 ## Leads
 
 `POST /api/website/leads` stores a lead by the website's uuid, so receiving it twice is safe. Its files follow one by one
-(`POST /api/website/leads/{uuid}/files/{key}`) and go to the "Website leads" folder in Google Drive; while Drive isn't connected the website keeps
+(`POST /api/website/leads/{uuid}/files/01-png`: with a dash, because Hostinger's CDN answers addresses ending in `.png` or `.jpg` itself) and go to the "Website leads" folder in Google Drive; while Drive isn't connected the website keeps
 trying. A lead is not an order: someone turns it into a work order from **Leads**, and the lead remembers which one.
 
 ## Catalogue

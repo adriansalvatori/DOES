@@ -59,7 +59,7 @@ class WebsiteLeadController extends Controller
     public function file(Request $request, string $uuid, string $key, StoreLeadFile $store, GoogleDriveService $drive): JsonResponse
     {
         $lead = Lead::withTrashed()->where('uuid', $uuid)->firstOrFail();
-        $file = $lead->files()->where('key', $key)->firstOrFail();
+        $file = $lead->files()->where('key', str_replace('-', '.', $key))->firstOrFail();
 
         if ($file->hasArrived() || $lead->trashed()) {
             return response()->json(['stored' => true]);
