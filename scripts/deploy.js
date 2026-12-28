@@ -330,6 +330,7 @@ const protectArgs = [
     '--filter=P database/*.bak*',
     '--filter=P storage/**',
     '--filter=P deployed.json',
+    '--filter=P /public_html', // enlace al web root: sin él, el sitio deja de responder
     '--filter=P kudosdoes-deploy.zip'
 ];
 
