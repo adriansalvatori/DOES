@@ -9,6 +9,7 @@ use App\Domain\Delivery\Enums\DeliverableStatus;
 use App\Domain\Delivery\Exceptions\WorkflowException;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\WorkOrder;
+use App\Livewire\Board\BoardPage;
 use App\Livewire\Deliverables\DeliverablePanel;
 use App\Models\DueDateHistory;
 use App\Models\Media;
@@ -250,6 +251,26 @@ class PanelIntegrationActionsTest extends TestCase
         $this->assertSame(1, Media::query()->count());
 
         $this->actingAs($user)->get(route('media.file', $media))->assertOk();
+    }
+
+    public function test_a_proof_pasted_into_the_approval_dialog_is_attached_from_the_panel_and_the_board(): void
+    {
+        $this->connectDrive();
+        $user = $this->manager();
+        $deliverable = $this->deliverable(DeliverableStatus::CLIENT_REVIEW);
+        $folderId = app(MediaLibraryService::class)->folderForOrder(Order::query()->findOrFail($deliverable->id));
+
+        foreach ([$this->panel($user, $deliverable), Livewire::actingAs($user)->test(BoardPage::class)] as $index => $screen) {
+            $uploaded = app(GoogleDriveService::class)->uploadFile('PNG', "proof-{$index}.png", 'image/png', $folderId);
+
+            $screen->call('prepareEvidenceUpload', $deliverable->id, 'proof.png', 'image/png', 3)->assertReturned(fn (?array $session): bool => filled($session['url'] ?? null));
+            $screen->call('attachEvidence', $deliverable->id, $uploaded['id'])->assertReturned(true);
+        }
+
+        $stranger = app(GoogleDriveService::class)->uploadFile('SECRET', 'secret.png', 'image/png', 'some-other-folder');
+        $screen->call('attachEvidence', $deliverable->id, $stranger['id'])->assertReturned(false)->assertDispatched('toast', type: 'error');
+
+        $this->assertSame(['proof-0.png', 'proof-1.png'], Media::query()->where('order_id', $deliverable->id)->orderBy('id')->pluck('name')->all());
     }
 
     public function test_a_drive_file_from_another_folder_cannot_be_attached(): void

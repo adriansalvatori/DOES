@@ -3767,5 +3767,7 @@
     "Say why it is going back to design.": "Indica por qué vuelve a diseño.",
     "Send this deliverable from internal review to the client.": "Envía este entregable de revisión interna al cliente.",
     "This deliverable is blocked. Resolve the block to move it forward.": "Este entregable está bloqueado. Resuelve el bloqueo para avanzarlo.",
-    "This deliverable is on hold. Resume it to move it forward.": "Este entregable está en espera. Reanúdalo para avanzarlo."
+    "This deliverable is on hold. Resume it to move it forward.": "Este entregable está en espera. Reanúdalo para avanzarlo.",
+    "Choose today or a later day.": "Elige hoy o un día posterior.",
+    "This could not be saved. Reload the page and try again.": "No se pudo guardar. Recarga la página e inténtalo de nuevo."
 }
