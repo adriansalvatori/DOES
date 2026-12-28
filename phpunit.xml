@@ -33,5 +33,7 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="TRELLO_SYNC_PAUSED" value="false"/>
+        <env name="WEBSITE_URL" value=""/>
+        <env name="WEBSITE_SECRET" value=""/>
     </php>
 </phpunit>

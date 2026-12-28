@@ -738,7 +738,6 @@ class PricingIndex extends Component
         ]);
 
         $category = ProductCategory::findOrFail($this->editingCategoryId);
-        $slug = Str::slug($this->editCategoryName);
 
         $imageUrl = trim($this->editCategoryImageUrl) ?: null;
         if ($this->editCategoryFile) {
@@ -746,9 +745,9 @@ class PricingIndex extends Component
             $imageUrl = Storage::url($path);
         }
 
+        // The slug stays: it is the category's address on the website.
         $category->update([
             'name' => trim($this->editCategoryName),
-            'slug' => $slug,
             'image_url' => $imageUrl,
             'description' => trim($this->editCategoryDescription) ?: null,
         ]);

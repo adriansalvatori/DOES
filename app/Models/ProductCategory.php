@@ -19,6 +19,9 @@ class ProductCategory extends Model
         'image_url',
         'icon',
         'sort_order',
+        'name_es',
+        'web_text',
+        'web_text_es',
     ];
 
     protected $casts = [

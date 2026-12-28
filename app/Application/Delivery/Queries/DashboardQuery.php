@@ -11,6 +11,8 @@ use App\Domain\Delivery\Models\Alert;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\Task;
 use App\Domain\Delivery\Models\WorkOrder;
+use App\Domain\Leads\Enums\LeadStatus;
+use App\Domain\Leads\Models\Lead;
 use App\Domain\Scheduling\WipPolicy;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -294,6 +296,7 @@ class DashboardQuery
             ->whereDoesntHave('deliverables', fn (Builder $deliverables) => $deliverables->whereNotNull('review_status'));
 
         return [
+            'newLeads' => Lead::query()->where('status', LeadStatus::NEW)->count(),
             'newThisWeek' => WorkOrder::query()->where('created_at', '>=', $now->startOfWeek(CarbonInterface::MONDAY)->toDateTimeString())
                 ->with(['client', 'clientLocation'])->latest('id')->limit(self::CAP)->get(),
             'toInvoice' => $finished()->with(['client', 'clientLocation'])->latest('updated_at')->limit(self::CAP)->get(),

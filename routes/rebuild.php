@@ -12,10 +12,14 @@
 */
 
 use App\Application\Reporting\ReportPeriod;
+use App\Http\Controllers\LeadFileController;
 use App\Http\Controllers\TeamReportController;
 use App\Livewire\Analytics\AnalyticsPage;
 use App\Livewire\Backlog\BacklogPage;
 use App\Livewire\Board\BoardPage;
+use App\Livewire\Catalogue\CataloguePage;
+use App\Livewire\Catalogue\ProductEditor;
+use App\Livewire\Leads\LeadsPage;
 use App\Livewire\Overview\OverviewPage;
 use App\Livewire\PlanWeek\PlanWeekPage;
 use App\Livewire\Resolver\ResolverPage;
@@ -33,6 +37,12 @@ Route::get('/plan-week', PlanWeekPage::class)->name('plan-week');
 Route::get('/work-orders', WorkOrderIndex::class)->name('work-orders.index');
 Route::get('/work-orders/{workOrder}', WorkOrderShow::class)->name('work-orders.show');
 Route::get('/resolver', ResolverPage::class)->name('resolver');
+Route::get('/leads', LeadsPage::class)->name('leads');
+Route::get('/leads/files/{file}', [LeadFileController::class, 'file'])->name('leads.files.show');
+Route::get('/leads/files/{file}/thumbnail', [LeadFileController::class, 'thumbnail'])->name('leads.files.thumbnail');
+Route::get('/catalogue', CataloguePage::class)->name('catalogue');
+Route::get('/catalogue/new', ProductEditor::class)->name('catalogue.create');
+Route::get('/catalogue/{product}', ProductEditor::class)->whereNumber('product')->name('catalogue.edit');
 Route::get('/overview', OverviewPage::class)->name('overview');
 Route::get('/backlog', BacklogPage::class)->name('backlog');
 Route::get('/analytics', AnalyticsPage::class)->name('analytics');

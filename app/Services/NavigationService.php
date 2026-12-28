@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Domain\Delivery\Support\Roles;
+use App\Domain\Leads\Support\LeadAccess;
 use App\Models\User;
 
 /**
@@ -37,10 +38,12 @@ class NavigationService
                 $this->item(__('Analytics'), __('Analytics Dashboard'), '/analytics', 'analytics*', 'bar-chart-3', ! $isDesigner),
             ],
             [
+                $this->item(__('Leads'), __('Leads'), '/leads', 'leads*', 'inbox', LeadAccess::allows($user)),
                 $this->item(__('Companies'), __('Companies'), '/clients', 'clients*', 'building-2', true),
                 $this->item(__('Contacts'), __('Client directory'), '/contacts', 'contacts*', 'users', true),
             ],
             [
+                $this->item(__('Catalogue'), __('Website catalogue'), '/catalogue', 'catalogue*', 'shopping-bag', (bool) $user?->canManagePricing()),
                 $this->item(__('Pricing & Calculator'), __('Pricing & Calculator'), '/pricing', 'pricing*', 'badge-percent', true),
                 $this->item(__('Design Resources'), __('Design Resources'), '/design-resources', 'design-resources*', 'folder-down', true),
             ],

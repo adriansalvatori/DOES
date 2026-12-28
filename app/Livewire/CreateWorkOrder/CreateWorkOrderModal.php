@@ -4,6 +4,7 @@ namespace App\Livewire\CreateWorkOrder;
 
 use App\Application\Delivery\Actions\CreateWorkOrder;
 use App\Application\Delivery\Actions\CreateWorkOrderData;
+use App\Application\Leads\Actions\ConvertLead;
 use App\Contracts\WorkOrderNumberGenerator;
 use App\Domain\Delivery\Enums\DeliverableFlag;
 use App\Domain\Delivery\Enums\DeliverableStatus;
@@ -11,6 +12,9 @@ use App\Domain\Delivery\Enums\FulfillmentMethod;
 use App\Domain\Delivery\Exceptions\WorkflowException;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\WorkOrder;
+use App\Domain\Leads\Models\Lead;
+use App\Domain\Leads\Models\LeadItem;
+use App\Domain\Leads\Support\LeadAccess;
 use App\Models\Client;
 use App\Models\ClientLocation;
 use App\Models\Contact;
@@ -21,9 +25,12 @@ use App\Support\TokenSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -77,8 +84,14 @@ class CreateWorkOrderModal extends Component
 
     public ?string $submitError = null;
 
+    /** The lead this work order comes from. */
+    #[Locked]
+    public ?int $leadId = null;
+
+    public string $notes = '';
+
     #[On('open-create-work-order')]
-    public function open(?int $clientId = null, ?string $phaseName = null): void
+    public function open(?int $clientId = null, ?string $phaseName = null, ?int $leadId = null): void
     {
         if (! auth()->user()?->can('createWorkOrder', Deliverable::class)) {
             return;
@@ -93,7 +106,50 @@ class CreateWorkOrderModal extends Component
         }
 
         $this->phaseName = trim((string) $phaseName);
+
+        if ($leadId !== null) {
+            $this->fillFromLead($leadId);
+        }
+
         $this->isOpen = true;
+    }
+
+    /**
+     * Start from what the customer asked for on the website; the person reviews it and saves.
+     */
+    private function fillFromLead(int $leadId): void
+    {
+        $lead = LeadAccess::allows(auth()->user()) ? Lead::query()->with('items')->find($leadId) : null;
+
+        if ($lead === null || $lead->work_order_id !== null) {
+            return;
+        }
+
+        $this->leadId = $lead->getKey();
+
+        if ($lead->contact_id !== null) {
+            $this->selectContact($lead->contact_id);
+        } else {
+            $this->contactQuery = (string) $lead->name;
+        }
+
+        if ($lead->client_id !== null) {
+            $this->selectCompany($lead->client_id);
+        } else {
+            $this->companyQuery = (string) $lead->company;
+        }
+
+        $this->description = Str::limit($lead->summary(), 250);
+        $this->deliverables = $lead->items->map(fn (LeadItem $item): array => [
+            'name' => Str::limit($item->name, 250),
+            'size' => Str::limit((string) $item->answer('size', 'dimensions'), 250),
+            'material' => Str::limit((string) $item->answer('material', 'stock', 'finish'), 250),
+            'quantity' => $item->quantity ?? 1,
+        ])->all();
+        $this->notes = $lead->items->map(fn (LeadItem $item): string => implode("\n", array_filter([
+            $item->headline().($item->said ? ': "'.$item->said.'"' : ''),
+            ...array_map(fn (array $answer): string => '- '.$answer['label'].' '.$answer['value'], $item->answers ?? []),
+        ])))->push((string) $lead->message)->push(trim($lead->phone.' '.$lead->email))->filter()->implode("\n\n");
     }
 
     public function closeModal(): void
@@ -230,6 +286,7 @@ class CreateWorkOrderModal extends Component
             'assigneeId' => ['nullable', Rule::in($this->designers->pluck('user.id')->map(fn (int $id): string => (string) $id)->all())],
             'promisedDate' => ['nullable', 'date'],
             'trelloLink' => ['nullable', 'string', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:20000'],
         ], $this->messages());
 
         $number = $this->normalizedNumber();
@@ -262,12 +319,21 @@ class CreateWorkOrderModal extends Component
             assigneeId: $this->directToProduction || $this->assigneeId === '' ? null : (int) $this->assigneeId,
             promisedDate: $this->promisedDate === '' ? null : CarbonImmutable::parse($this->promisedDate),
             trelloLink: $this->blankToNull($this->trelloLink),
+            notes: $this->blankToNull($this->notes),
             companyName: $parties['client']?->name ?? $this->companyQuery,
             directToProduction: $this->directToProduction,
         );
 
         try {
-            $workOrder = ($create)($data, $actor);
+            $workOrder = DB::transaction(function () use ($create, $data, $actor): WorkOrder {
+                $workOrder = ($create)($data, $actor);
+                $lead = $this->leadId === null ? null : Lead::query()->whereNull('work_order_id')->find($this->leadId);
+                if ($lead !== null && LeadAccess::allows($actor)) {
+                    app(ConvertLead::class)($lead, $workOrder, $actor);
+                }
+
+                return $workOrder;
+            });
         } catch (WorkflowException $exception) {
             $this->submitError = $exception->getMessage();
 
@@ -477,7 +543,7 @@ class CreateWorkOrderModal extends Component
         $this->reset([
             'woNumber', 'contactId', 'contactQuery', 'clientId', 'companyQuery', 'locationName', 'description', 'deliverables',
             'newName', 'newSize', 'newMaterial', 'newQuantity', 'phaseName', 'fulfillmentMethod', 'flags', 'assigneeId',
-            'promisedDate', 'trelloLink', 'directToProduction', 'submitError',
+            'promisedDate', 'trelloLink', 'directToProduction', 'submitError', 'leadId', 'notes',
         ]);
         $this->resetValidation();
         unset($this->companyResults, $this->contactResults, $this->clientLocations, $this->designers);

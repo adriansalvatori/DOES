@@ -25,6 +25,8 @@ class Media extends Model
 
     public const SOURCE_COMMENT = 'comment';
 
+    public const SOURCE_LEAD = 'lead';
+
     public const SOURCE_TRELLO_IMPORT = 'trello_import';
 
     protected $table = 'media';

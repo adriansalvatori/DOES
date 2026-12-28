@@ -1,0 +1,1231 @@
+{
+    "groups": [
+        {
+            "slug": "outdoor-signage",
+            "name": "Outdoor signage",
+            "name_es": "Publicidad exterior",
+            "text": "Get seen from the street.",
+            "text_es": "Que te vean desde la calle.",
+            "position": 1
+        },
+        {
+            "slug": "marketing-print",
+            "name": "Marketing & print",
+            "name_es": "Impresos y marketing",
+            "text": "Your brand, in their hands.",
+            "text_es": "Tu marca, en sus manos.",
+            "position": 2
+        },
+        {
+            "slug": "promotional",
+            "name": "Promotional",
+            "name_es": "Promocionales",
+            "text": "Things people keep.",
+            "text_es": "Cosas que la gente guarda.",
+            "position": 3
+        },
+        {
+            "slug": "made-to-order",
+            "name": "Made to order",
+            "name_es": "A la medida",
+            "text": "Built for your wall, your window, your truck.",
+            "text_es": "Hecho para tu pared, tu ventana, tu camión.",
+            "position": 4
+        }
+    ],
+    "products": [
+        {
+            "slug": "a-frame",
+            "group": "outdoor-signage",
+            "name": "A-frame",
+            "name_es": "A-frame",
+            "summary": "The sidewalk sign that folds flat and sets up in seconds.",
+            "summary_es": "El letrero de banqueta que se dobla y se arma en segundos.",
+            "web_text": "Put it by the door in the morning, fold it away at night. The A-frame stands on its own on a sidewalk, in a lobby or at an event, and people read it coming and going.\n\nAlready have the stand? We can print only the decals.",
+            "web_text_es": "Sácalo a la puerta en la mañana y guárdalo en la noche. El A-frame se para solo en la banqueta, en un lobby o en un evento, y la gente lo lee al ir y al venir.\n\n¿Ya tienes la base? Podemos imprimir solo los vinilos.",
+            "production_time": "Two weeks",
+            "production_time_es": "Dos semanas",
+            "web_specs": "Size: 24 x 36 in\nMaterial: Coroplast with a printed decal\nSides: One or two",
+            "web_specs_es": "Tamaño: 24 x 36 in\nMaterial: Coroplast con vinilo impreso\nCaras: Una o dos",
+            "preview": "aframe",
+            "is_popular": true,
+            "images": [
+                "a-frame-1.webp"
+            ],
+            "options": [
+                {
+                    "key": "kit",
+                    "type": "choice",
+                    "label": "What do you need?",
+                    "label_es": "¿Qué necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "The stand and the prints",
+                            "label_es": "La base y las impresiones",
+                            "color": ""
+                        },
+                        {
+                            "value": "Only the prints",
+                            "label_es": "Solo las impresiones",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                },
+                {
+                    "key": "quantity",
+                    "type": "quantity",
+                    "label": "How many do you need?",
+                    "label_es": "¿Cuántas unidades necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "1",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "2",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "5",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "10",
+                            "label_es": "",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "outdoor-flags",
+            "group": "outdoor-signage",
+            "name": "Outdoor flags",
+            "name_es": "Banderas publicitarias",
+            "summary": "Tall, curved and always moving: hard to drive past without looking.",
+            "summary_es": "Altas, curvas y siempre en movimiento: difícil pasar sin mirarlas.",
+            "web_text": "Lightweight, weather-resistant fabric on a flexible pole. The wind does the work: a flag that moves gets noticed from much further away than a sign that doesn’t.\n\nChoose the shape, and the base for where it will stand: a spike for grass, a regular base for pavement and indoors.",
+            "web_text_es": "Tela ligera y resistente al clima sobre un poste flexible. El viento hace el trabajo: una bandera que se mueve se nota desde mucho más lejos que un letrero quieto.\n\nElige la forma y la base según dónde va: estaca para el pasto, base regular para pavimento e interiores.",
+            "production_time": "Two weeks",
+            "production_time_es": "Dos semanas",
+            "web_specs": "Printing: Two sides\nShapes: Feather, rectangle, shark fin, teardrop\nBase: Regular or ground spike",
+            "web_specs_es": "Impresión: Dos caras\nFormas: Pluma, rectangular, aleta de tiburón, gota\nBase: Regular o estaca",
+            "preview": "flag",
+            "is_popular": true,
+            "images": [
+                "outdoor-flags-1.webp",
+                "outdoor-flags-2.webp"
+            ],
+            "options": [
+                {
+                    "key": "shape",
+                    "type": "choice",
+                    "label": "Which shape?",
+                    "label_es": "¿Qué forma?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "Feather",
+                            "label_es": "Pluma",
+                            "color": ""
+                        },
+                        {
+                            "value": "Rectangle",
+                            "label_es": "Rectangular",
+                            "color": ""
+                        },
+                        {
+                            "value": "Shark fin",
+                            "label_es": "Aleta de tiburón",
+                            "color": ""
+                        },
+                        {
+                            "value": "Teardrop",
+                            "label_es": "Gota",
+                            "color": ""
+                        },
+                        {
+                            "value": "Help me choose",
+                            "label_es": "Ayúdenme a elegir",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                },
+                {
+                    "key": "quantity",
+                    "type": "quantity",
+                    "label": "How many do you need?",
+                    "label_es": "¿Cuántas unidades necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "1",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "2",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "4",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "10",
+                            "label_es": "",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "roll-up",
+            "group": "outdoor-signage",
+            "name": "Roll-up banner",
+            "name_es": "Roll up",
+            "summary": "A full-size banner that pulls up out of its own base.",
+            "summary_es": "Un banner de tamaño completo que sale de su propia base.",
+            "web_text": "One person, ten seconds, no tools. The banner rolls into its stand, so it is easy to carry and quick to put away. Made for trade shows, counters and waiting rooms.",
+            "web_text_es": "Una persona, diez segundos, sin herramientas. El banner se enrolla en su base: fácil de llevar y rápido de guardar. Hecho para ferias, mostradores y salas de espera.",
+            "production_time": "One week",
+            "production_time_es": "Una semana",
+            "web_specs": "Size: 33 x 80 in\nPrinting: Full color\nIncludes: Banner and stand",
+            "web_specs_es": "Tamaño: 33 x 80 in\nImpresión: A todo color\nIncluye: Banner y base",
+            "preview": "rollup",
+            "is_popular": false,
+            "images": [
+                "roll-up-1.webp",
+                "roll-up-2.webp",
+                "roll-up-3.webp",
+                "roll-up-4.webp"
+            ],
+            "options": [
+                {
+                    "key": "model",
+                    "type": "choice",
+                    "label": "Which stand?",
+                    "label_es": "¿Qué base?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "Standard",
+                            "label_es": "Estándar",
+                            "color": ""
+                        },
+                        {
+                            "value": "Deluxe",
+                            "label_es": "Deluxe",
+                            "color": ""
+                        },
+                        {
+                            "value": "Curved base",
+                            "label_es": "Base curva",
+                            "color": ""
+                        },
+                        {
+                            "value": "Tension fabric",
+                            "label_es": "Tela tensada",
+                            "color": ""
+                        },
+                        {
+                            "value": "Only the print",
+                            "label_es": "Solo la impresión",
+                            "color": ""
+                        },
+                        {
+                            "value": "Help me choose",
+                            "label_es": "Ayúdenme a elegir",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                },
+                {
+                    "key": "quantity",
+                    "type": "quantity",
+                    "label": "How many do you need?",
+                    "label_es": "¿Cuántas unidades necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "1",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "2",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "5",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "10",
+                            "label_es": "",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "tent",
+            "group": "outdoor-signage",
+            "name": "Event tent 10 x 10",
+            "name_es": "Carpa para eventos 10 x 10",
+            "summary": "Shade, shelter and a storefront you can put up anywhere.",
+            "summary_es": "Sombra, techo y un local que armas donde quieras.",
+            "web_text": "Fairs, markets, openings, game days. Print the top, or close it in with a back wall and sides and make it a room of your own.\n\nThe standard fabric is light, coated and water resistant, printed by dye sublimation so the color is in the cloth and not on it.",
+            "web_text_es": "Ferias, mercados, inauguraciones, días de partido. Imprime el techo, o ciérrala con pared trasera y laterales y tendrás tu propio espacio.\n\nLa tela estándar es ligera, con recubrimiento y resistente al agua, impresa por sublimación: el color queda en la tela, no encima.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Size: 10 x 10\nPrinting: Dye sublimation\nFabric: Lightweight, matte-coated, water resistant\nKits: Top, walls, tablecloth",
+            "web_specs_es": "Tamaño: 10 x 10\nImpresión: Sublimación\nTela: Ligera, con recubrimiento mate, resistente al agua\nKits: Techo, paredes, mantel",
+            "preview": "tent",
+            "is_popular": false,
+            "images": [
+                "tent-1.webp",
+                "tent-2.webp"
+            ],
+            "options": [
+                {
+                    "key": "kit",
+                    "type": "choice",
+                    "label": "Which kit?",
+                    "label_es": "¿Qué kit?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "Top only",
+                            "label_es": "Solo el techo",
+                            "color": ""
+                        },
+                        {
+                            "value": "Top, back wall and two sides",
+                            "label_es": "Techo, pared trasera y dos laterales",
+                            "color": ""
+                        },
+                        {
+                            "value": "The full set, with a tablecloth",
+                            "label_es": "El juego completo, con mantel",
+                            "color": ""
+                        },
+                        {
+                            "value": "Help me choose",
+                            "label_es": "Ayúdenme a elegir",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                },
+                {
+                    "key": "quantity",
+                    "type": "quantity",
+                    "label": "How many do you need?",
+                    "label_es": "¿Cuántas unidades necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "1",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "2",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "3",
+                            "label_es": "",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "outdoor-light-box",
+            "group": "outdoor-signage",
+            "name": "Outdoor light box",
+            "name_es": "Caja de luz exterior",
+            "summary": "Your sign, lit from the inside, working the night shift.",
+            "summary_es": "Tu letrero, iluminado por dentro, trabajando el turno de noche.",
+            "web_text": "A sealed frame, energy-efficient lighting and a translucent face that spreads the light evenly, so it reads the same at noon and at midnight. Built for rain, wind and sun.\n\nEvery one is made for its wall. Send a photo of the front and we make the proof on it.",
+            "web_text_es": "Un marco sellado, iluminación eficiente y una cara translúcida que reparte la luz de forma pareja: se lee igual al mediodía que a medianoche. Hecha para lluvia, viento y sol.\n\nCada una se hace para su pared. Mándanos una foto del frente y hacemos la prueba sobre ella.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Lighting: LED\nUse: Outdoors, day and night\nMounting: Wall, post or freestanding",
+            "web_specs_es": "Iluminación: LED\nUso: Exterior, día y noche\nMontaje: Pared, poste o autosoportada",
+            "preview": "lightbox",
+            "is_popular": false,
+            "images": [
+                "light-box-1.webp"
+            ],
+            "options": [
+                {
+                    "key": "size",
+                    "type": "size",
+                    "label": "About how big?",
+                    "label_es": "¿Más o menos de qué tamaño?",
+                    "help": "A guess is fine.",
+                    "help_es": "Un aproximado está bien.",
+                    "choices": [],
+                    "is_required": false,
+                    "ask_when": ""
+                },
+                {
+                    "key": "photos",
+                    "type": "files",
+                    "label": "A photo of the front",
+                    "label_es": "Una foto del frente",
+                    "help": "Your phone is fine. We make the proof on it.",
+                    "help_es": "Con el celular basta. Hacemos la prueba sobre ella.",
+                    "choices": [],
+                    "is_required": false,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "decal-business-hours",
+            "group": "outdoor-signage",
+            "name": "Business hours decal",
+            "name_es": "Vinilo de horario",
+            "summary": "When you’re open, clear and clean on your door.",
+            "summary_es": "Tu horario, claro y limpio en tu puerta.",
+            "web_text": "The first question every customer has, answered on the glass. High-quality vinyl that stands up to sun and rain, sticks to any glass and comes off without leaving a mark when your hours change.",
+            "web_text_es": "La primera pregunta de cada cliente, contestada en el vidrio. Vinilo de alta calidad que aguanta sol y lluvia, se pega a cualquier vidrio y se quita sin dejar marca cuando cambia tu horario.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Material: Adhesive vinyl\nSurface: Any glass\nSize: Made to fit your door",
+            "web_specs_es": "Material: Vinilo adhesivo\nSuperficie: Cualquier vidrio\nTamaño: A la medida de tu puerta",
+            "preview": "glass",
+            "is_popular": false,
+            "images": [
+                "hours-decal-1.webp",
+                "hours-decal-2.webp"
+            ],
+            "options": [
+                {
+                    "key": "hours",
+                    "type": "long",
+                    "label": "What are your hours?",
+                    "label_es": "¿Cuál es tu horario?",
+                    "help": "Like “Mon to Fri 9 to 6, Sat 10 to 2, Sunday closed”.",
+                    "help_es": "Como “Lun a vie 9 a 6, sáb 10 a 2, domingo cerrado”.",
+                    "choices": [],
+                    "is_required": true,
+                    "ask_when": ""
+                },
+                {
+                    "key": "size",
+                    "type": "size",
+                    "label": "About how big?",
+                    "label_es": "¿Más o menos de qué tamaño?",
+                    "help": "A guess is fine.",
+                    "help_es": "Un aproximado está bien.",
+                    "choices": [],
+                    "is_required": false,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "business-cards",
+            "group": "marketing-print",
+            "name": "Business cards",
+            "name_es": "Tarjetas de presentación",
+            "summary": "Thick, matte and hard to throw away.",
+            "summary_es": "Gruesas, mate y difíciles de tirar.",
+            "web_text": "Still the fastest way to leave your name with someone. Printed in full color on both sides, on heavy stock with a matte finish that feels as good as it looks.\n\nNo design yet? Send your logo and we design them.",
+            "web_text_es": "Siguen siendo la forma más rápida de dejar tu nombre. Impresas a todo color por ambos lados, en cartulina gruesa con acabado mate que se siente tan bien como se ve.\n\n¿Aún sin diseño? Mándanos tu logo y las diseñamos.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Size: 3.5 x 2 in\nStock: 16 pt\nFinish: Matte\nColor: Full color, both sides",
+            "web_specs_es": "Tamaño: 3.5 x 2 in\nCartulina: 16 pt\nAcabado: Mate\nColor: A todo color, ambos lados",
+            "preview": "card",
+            "is_popular": false,
+            "images": [
+                "business-cards-1.webp"
+            ],
+            "options": [
+                {
+                    "key": "quantity",
+                    "type": "quantity",
+                    "label": "How many do you need?",
+                    "label_es": "¿Cuántas unidades necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "250",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "500",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "1000",
+                            "label_es": "",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "postcards",
+            "group": "marketing-print",
+            "name": "Postcards",
+            "name_es": "Postales",
+            "summary": "Straight to the mailbox, no envelope to open.",
+            "summary_es": "Directo al buzón, sin sobre que abrir.",
+            "web_text": "A photo or an offer on one side, your message and the address on the other. Mail them to a neighborhood, drop them in every bag or leave a stack on the counter.",
+            "web_text_es": "Una foto o una oferta de un lado, tu mensaje y la dirección del otro. Mándalas a un vecindario, mete una en cada bolsa o deja un montón en el mostrador.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Size: 4 x 6 in\nStock: 16 pt\nFinish: Gloss\nColor: Full color, both sides",
+            "web_specs_es": "Tamaño: 4 x 6 in\nCartulina: 16 pt\nAcabado: Brillante\nColor: A todo color, ambos lados",
+            "preview": "postcard",
+            "is_popular": false,
+            "images": [
+                "postcards-1.webp"
+            ],
+            "options": [
+                {
+                    "key": "quantity",
+                    "type": "quantity",
+                    "label": "How many do you need?",
+                    "label_es": "¿Cuántas unidades necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "1000",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "2500",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "5000",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "10000",
+                            "label_es": "",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "trifolds",
+            "group": "marketing-print",
+            "name": "Trifolds",
+            "name_es": "Trípticos",
+            "summary": "Six panels to tell the whole story.",
+            "summary_es": "Seis paneles para contar toda la historia.",
+            "web_text": "Your services, your menu, your event: a sheet folded in three holds more than you would think and still fits in a pocket. Hand them out, mail them or slip them in with every order.",
+            "web_text_es": "Tus servicios, tu menú, tu evento: una hoja doblada en tres dice más de lo que parece y cabe en el bolsillo. Repártelos, mándalos por correo o mételos en cada pedido.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Format: Letter fold, six panels\nFrom: 500 pieces",
+            "web_specs_es": "Formato: Doblado en tres, seis paneles\nDesde: 500 piezas",
+            "preview": "trifold",
+            "is_popular": true,
+            "images": [
+                "trifolds-1.webp"
+            ],
+            "options": [
+                {
+                    "key": "quantity",
+                    "type": "quantity",
+                    "label": "How many do you need?",
+                    "label_es": "¿Cuántas unidades necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "500",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "1000",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "5000",
+                            "label_es": "",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "pocket-folder-general-500",
+            "group": "marketing-print",
+            "name": "Pocket folders",
+            "name_es": "Carpetas con bolsillos",
+            "summary": "Everything for the meeting, in one folder with your name on it.",
+            "summary_es": "Todo para la reunión, en una carpeta con tu nombre.",
+            "web_text": "Quotes, contracts and brochures look better together. Two pockets hold letter-size sheets, and the slits on the right one hold your business card.",
+            "web_text_es": "Cotizaciones, contratos y folletos se ven mejor juntos. Dos bolsillos para hojas tamaño carta, y en el derecho, ranuras para tu tarjeta.",
+            "production_time": "Three weeks",
+            "production_time_es": "Tres semanas",
+            "web_specs": "Size: 9 x 12 in\nStock: 16 pt\nFinish: Matte\nPockets: Two, with business card slits on the right",
+            "web_specs_es": "Tamaño: 9 x 12 in\nCartulina: 16 pt\nAcabado: Mate\nBolsillos: Dos, con ranuras para tarjeta en el derecho",
+            "preview": "folder",
+            "is_popular": false,
+            "images": [
+                "pocket-folder-1.webp",
+                "pocket-folder-2.webp"
+            ],
+            "options": [
+                {
+                    "key": "quantity",
+                    "type": "quantity",
+                    "label": "How many do you need?",
+                    "label_es": "¿Cuántas unidades necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "500",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "1000",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "2500",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "5000",
+                            "label_es": "",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "yard-signs",
+            "group": "marketing-print",
+            "name": "Yard signs",
+            "name_es": "Letreros de jardín",
+            "summary": "Small signs that cover a lot of ground.",
+            "summary_es": "Letreros pequeños que cubren mucho terreno.",
+            "web_text": "For the job you’re working on, the house you’re selling, the event on Saturday. Push the stake into the grass and your name is on the street.",
+            "web_text_es": "Para la obra que estás haciendo, la casa que vendes, el evento del sábado. Clava la estaca en el pasto y tu nombre ya está en la calle.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Sides: One or two\nStakes: Available",
+            "web_specs_es": "Caras: Una o dos\nEstacas: Disponibles",
+            "preview": "yard",
+            "is_popular": false,
+            "images": [
+                "yard-signs-1.webp",
+                "yard-signs-2.webp"
+            ],
+            "options": [
+                {
+                    "key": "quantity",
+                    "type": "quantity",
+                    "label": "How many do you need?",
+                    "label_es": "¿Cuántas unidades necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "10",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "25",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "50",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "100",
+                            "label_es": "",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                },
+                {
+                    "key": "sides",
+                    "type": "choice",
+                    "label": "Printed on one side or two?",
+                    "label_es": "¿Impreso por una cara o por dos?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "One side",
+                            "label_es": "Una cara",
+                            "color": ""
+                        },
+                        {
+                            "value": "Two sides",
+                            "label_es": "Dos caras",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "stretch-tablecloth",
+            "group": "marketing-print",
+            "name": "Stretch tablecloth",
+            "name_es": "Mantel elástico",
+            "summary": "Turns any folding table into your table.",
+            "summary_es": "Convierte cualquier mesa plegable en tu mesa.",
+            "web_text": "It pulls on, hugs the legs and has no wrinkles to iron, straight out of the box. The back is open, so there is room to sit and somewhere to hide the boxes.",
+            "web_text_es": "Se estira, abraza las patas y no hay arrugas que planchar: listo al sacarlo de la caja. Por atrás va abierto, así hay espacio para sentarse y dónde esconder las cajas.",
+            "production_time": "Three weeks",
+            "production_time_es": "Tres semanas",
+            "web_specs": "Sizes: 4, 6 and 8 ft tables\nFabric: Stretch\nPrinting: Dye sublimation\nBack: Open",
+            "web_specs_es": "Tamaños: Mesas de 4, 6 y 8 ft\nTela: Elástica\nImpresión: Sublimación\nAtrás: Abierto",
+            "preview": "tablecloth",
+            "is_popular": false,
+            "images": [
+                "tablecloth-1.webp"
+            ],
+            "options": [
+                {
+                    "key": "table",
+                    "type": "choice",
+                    "label": "How long is your table?",
+                    "label_es": "¿De qué largo es tu mesa?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "4 ft",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "6 ft",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "8 ft",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "Not sure",
+                            "label_es": "No sé",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                },
+                {
+                    "key": "quantity",
+                    "type": "quantity",
+                    "label": "How many do you need?",
+                    "label_es": "¿Cuántas unidades necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "1",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "2",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "5",
+                            "label_es": "",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "tote-bag",
+            "group": "promotional",
+            "name": "Tote bag",
+            "name_es": "Bolsa reutilizable",
+            "summary": "They carry the groceries. And your logo.",
+            "summary_es": "Ellos cargan el mandado. Y tu logo.",
+            "web_text": "A roomy grocery bag with gusseted sides and a bottom board, so it stands up while you fill it. Your logo goes on the front in one color.\n\nPick the color, add your logo and see how it looks.",
+            "web_text_es": "Una bolsa amplia con fuelles a los lados y base rígida, que se queda parada mientras la llenas. Tu logo va al frente en un color.\n\nElige el color, agrega tu logo y mira cómo queda.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Size: 14½ x 13 x 10 in\nMaterial: 80 gsm non-woven polypropylene\nHandles: Two, 20 in long\nImprint: One color, on the front",
+            "web_specs_es": "Tamaño: 14½ x 13 x 10 in\nMaterial: Polipropileno no tejido de 80 g\nAsas: Dos, de 20 in\nImpresión: Un color, al frente",
+            "preview": "tote",
+            "is_popular": false,
+            "images": [
+                "tote-bag-1.webp"
+            ],
+            "options": [
+                {
+                    "key": "colour",
+                    "type": "colour",
+                    "label": "What color is the bag?",
+                    "label_es": "¿De qué color la bolsa?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "White",
+                            "label_es": "Blanco",
+                            "color": "#f7f7f4"
+                        },
+                        {
+                            "value": "Natural",
+                            "label_es": "Natural",
+                            "color": "#e6d9bd"
+                        },
+                        {
+                            "value": "Cream",
+                            "label_es": "Crema",
+                            "color": "#f3e8c8"
+                        },
+                        {
+                            "value": "Yellow",
+                            "label_es": "Amarillo",
+                            "color": "#f6c915"
+                        },
+                        {
+                            "value": "Orange",
+                            "label_es": "Naranja",
+                            "color": "#ee7d1b"
+                        },
+                        {
+                            "value": "Red",
+                            "label_es": "Rojo",
+                            "color": "#c8202f"
+                        },
+                        {
+                            "value": "Maroon",
+                            "label_es": "Granate",
+                            "color": "#7a1f2b"
+                        },
+                        {
+                            "value": "Burgundy",
+                            "label_es": "Borgoña",
+                            "color": "#5c1a33"
+                        },
+                        {
+                            "value": "Pink",
+                            "label_es": "Rosa",
+                            "color": "#ec7fae"
+                        },
+                        {
+                            "value": "Purple",
+                            "label_es": "Morado",
+                            "color": "#5b2d86"
+                        },
+                        {
+                            "value": "Navy blue",
+                            "label_es": "Azul marino",
+                            "color": "#1b2a52"
+                        },
+                        {
+                            "value": "Royal blue",
+                            "label_es": "Azul rey",
+                            "color": "#1f4fb4"
+                        },
+                        {
+                            "value": "Process blue",
+                            "label_es": "Azul proceso",
+                            "color": "#0092d0"
+                        },
+                        {
+                            "value": "Lime green",
+                            "label_es": "Verde lima",
+                            "color": "#8cc63f"
+                        },
+                        {
+                            "value": "Green",
+                            "label_es": "Verde",
+                            "color": "#1f9447"
+                        },
+                        {
+                            "value": "Hunter green",
+                            "label_es": "Verde bosque",
+                            "color": "#1d4b34"
+                        },
+                        {
+                            "value": "Gray",
+                            "label_es": "Gris",
+                            "color": "#8b8f94"
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                },
+                {
+                    "key": "quantity",
+                    "type": "quantity",
+                    "label": "How many do you need?",
+                    "label_es": "¿Cuántas unidades necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "100",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "250",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "500",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "1000",
+                            "label_es": "",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "lip-balm",
+            "group": "promotional",
+            "name": "Lip balm",
+            "name_es": "Bálsamo labial",
+            "summary": "Your brand in their pocket, several times a day.",
+            "summary_es": "Tu marca en su bolsillo, varias veces al día.",
+            "web_text": "Small, useful and always lost in someone’s bag, which is the point. A moisturizing SPF 15 balm with your label wrapped around the tube.",
+            "web_text_es": "Pequeño, útil y siempre perdido en alguna bolsa, que es la idea. Un bálsamo humectante con SPF 15 y tu etiqueta alrededor del tubo.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Protection: SPF 15, broad spectrum\nWater resistant: Up to 40 minutes\nTube: 2⅝ x ⅝ in, push-on cap\nNet weight: 0.16 oz",
+            "web_specs_es": "Protección: SPF 15, amplio espectro\nResistente al agua: Hasta 40 minutos\nTubo: 2⅝ x ⅝ in, tapa a presión\nPeso neto: 0.16 oz",
+            "preview": "tube",
+            "is_popular": false,
+            "images": [
+                "lip-balm-1.webp"
+            ],
+            "options": [
+                {
+                    "key": "quantity",
+                    "type": "quantity",
+                    "label": "How many do you need?",
+                    "label_es": "¿Cuántas unidades necesitas?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "500",
+                            "label_es": "",
+                            "color": ""
+                        },
+                        {
+                            "value": "1000",
+                            "label_es": "",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "commercial-vehicle-wraps",
+            "group": "made-to-order",
+            "name": "Vehicle wraps",
+            "name_es": "Rotulación de vehículos",
+            "summary": "You’re driving anyway. Advertise on the way.",
+            "summary_es": "Igual vas manejando. Anúnciate en el camino.",
+            "web_text": "From your phone number in cut letters to every inch of the truck. One van or the whole fleet, on time and on budget. We also print wraps wholesale for other shops.\n\nSend us a photo of the vehicle and we make the proof on it.",
+            "web_text_es": "Desde tu teléfono en letras de corte hasta cada pulgada del camión. Una van o toda la flota, a tiempo y dentro del presupuesto. También imprimimos wraps al por mayor para otros talleres.\n\nMándanos una foto del vehículo y hacemos la prueba sobre él.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Coverage: Cut letters, partial wrap or full wrap\nVehicles: Cars, vans, trucks and trailers",
+            "web_specs_es": "Cobertura: Letras de corte, wrap parcial o completo\nVehículos: Autos, vans, camiones y remolques",
+            "preview": "van",
+            "is_popular": true,
+            "images": [
+                "vehicle-wraps-1.webp",
+                "vehicle-wraps-2.webp",
+                "vehicle-wraps-3.webp"
+            ],
+            "options": [
+                {
+                    "key": "coverage",
+                    "type": "choice",
+                    "label": "How much of it?",
+                    "label_es": "¿Qué tanto cubrimos?",
+                    "help": "",
+                    "help_es": "",
+                    "choices": [
+                        {
+                            "value": "Cut letters and logo",
+                            "label_es": "Letras de corte y logo",
+                            "color": ""
+                        },
+                        {
+                            "value": "Partial wrap",
+                            "label_es": "Wrap parcial",
+                            "color": ""
+                        },
+                        {
+                            "value": "Full wrap",
+                            "label_es": "Wrap completo",
+                            "color": ""
+                        },
+                        {
+                            "value": "Help me choose",
+                            "label_es": "Ayúdenme a elegir",
+                            "color": ""
+                        }
+                    ],
+                    "is_required": true,
+                    "ask_when": ""
+                },
+                {
+                    "key": "vehicle",
+                    "type": "text",
+                    "label": "What vehicle is it?",
+                    "label_es": "¿Qué vehículo es?",
+                    "help": "Like “Ford Transit 2021”. More than one? Tell us how many.",
+                    "help_es": "Como “Ford Transit 2021”. ¿Son varios? Dinos cuántos.",
+                    "choices": [],
+                    "is_required": true,
+                    "ask_when": ""
+                },
+                {
+                    "key": "photos",
+                    "type": "files",
+                    "label": "A photo of the vehicle",
+                    "label_es": "Una foto del vehículo",
+                    "help": "Your phone is fine. We make the proof on it.",
+                    "help_es": "Con el celular basta. Hacemos la prueba sobre ella.",
+                    "choices": [],
+                    "is_required": false,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "windows",
+            "group": "made-to-order",
+            "name": "Window graphics",
+            "name_es": "Vinilos para ventanas",
+            "summary": "All that glass is ad space you already pay for.",
+            "summary_es": "Todo ese vidrio es publicidad que ya estás pagando.",
+            "web_text": "Your services, a sale, an event, big enough to stop someone on the sidewalk. Micro-perforated vinyl shows the picture outside and still lets you see out; a solid decal gives you full, bright color.\n\nWe work from estimates: send a photo of the front and we make the proof on it.",
+            "web_text_es": "Tus servicios, una oferta, un evento, en grande, para que alguien se detenga en la banqueta. El vinilo microperforado muestra la imagen por fuera y te deja ver hacia afuera; el vinilo sólido da color pleno y brillante.\n\nTrabajamos por estimado: mándanos una foto del frente y hacemos la prueba sobre ella.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Material: Micro-perforated vinyl or solid decal\nShapes: Square, rectangle, round, oval\nSizes: Made to measure\nResists: Water and weather",
+            "web_specs_es": "Material: Vinilo microperforado o sólido\nFormas: Cuadrada, rectangular, redonda, ovalada\nTamaños: A la medida\nResiste: Agua y clima",
+            "preview": "glass",
+            "is_popular": false,
+            "images": [
+                "windows-1.webp",
+                "windows-2.webp",
+                "windows-3.webp",
+                "windows-4.webp"
+            ],
+            "options": [
+                {
+                    "key": "size",
+                    "type": "size",
+                    "label": "About how big?",
+                    "label_es": "¿Más o menos de qué tamaño?",
+                    "help": "A guess is fine.",
+                    "help_es": "Un aproximado está bien.",
+                    "choices": [],
+                    "is_required": false,
+                    "ask_when": ""
+                },
+                {
+                    "key": "photos",
+                    "type": "files",
+                    "label": "A photo of the front",
+                    "label_es": "Una foto del frente",
+                    "help": "Your phone is fine. We make the proof on it.",
+                    "help_es": "Con el celular basta. Hacemos la prueba sobre ella.",
+                    "choices": [],
+                    "is_required": false,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "reception-signs",
+            "group": "made-to-order",
+            "name": "Reception signs",
+            "name_es": "Letreros de recepción",
+            "summary": "The first thing people see when they walk in.",
+            "summary_es": "Lo primero que ve la gente al entrar.",
+            "web_text": "Your logo in brushed aluminum, precision cut and made to last. It works behind the front desk, by the elevator or outside by the door: the finish resists fading, rust and weather.\n\nWe work from estimates: send a photo of the wall and we make the proof on it.",
+            "web_text_es": "Tu logo en aluminio cepillado, cortado con precisión y hecho para durar. Queda bien detrás del mostrador, junto al elevador o afuera, junto a la puerta: el acabado resiste el sol, el óxido y el clima.\n\nTrabajamos por estimado: mándanos una foto de la pared y hacemos la prueba sobre ella.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Material: Brushed aluminum\nUse: Indoors and outdoors\nShape and size: Made to order",
+            "web_specs_es": "Material: Aluminio cepillado\nUso: Interior y exterior\nForma y tamaño: A la medida",
+            "preview": "wall",
+            "is_popular": false,
+            "images": [
+                "reception-signs-1.webp"
+            ],
+            "options": [
+                {
+                    "key": "size",
+                    "type": "size",
+                    "label": "About how big?",
+                    "label_es": "¿Más o menos de qué tamaño?",
+                    "help": "A guess is fine.",
+                    "help_es": "Un aproximado está bien.",
+                    "choices": [],
+                    "is_required": false,
+                    "ask_when": ""
+                },
+                {
+                    "key": "photos",
+                    "type": "files",
+                    "label": "A photo of the wall",
+                    "label_es": "Una foto de la pared",
+                    "help": "Your phone is fine. We make the proof on it.",
+                    "help_es": "Con el celular basta. Hacemos la prueba sobre ella.",
+                    "choices": [],
+                    "is_required": false,
+                    "ask_when": ""
+                }
+            ]
+        },
+        {
+            "slug": "custom-wall-decals",
+            "group": "made-to-order",
+            "name": "Wall decals",
+            "name_es": "Vinilos para paredes",
+            "summary": "A blank wall is a missed chance.",
+            "summary_es": "Una pared en blanco es una oportunidad perdida.",
+            "web_text": "Your logo in the lobby, a line that gets the break room smiling, a whole wall of color. Printed on durable vinyl that sticks to any smooth, non-porous surface, and cut the way you need it, with transfer tape so it goes up easily.",
+            "web_text_es": "Tu logo en el lobby, una frase que alegre la sala de descanso, una pared entera de color. Impreso en vinilo durable que se pega a cualquier superficie lisa y no porosa, con el corte que necesites y cinta de transferencia para instalarlo fácil.",
+            "production_time": "",
+            "production_time_es": "",
+            "web_specs": "Material: Durable printed vinyl\nCuts: Die-cut, kiss-cut or transfer-cut\nSurface: Smooth and non-porous",
+            "web_specs_es": "Material: Vinilo impreso durable\nCortes: Troquelado, medio corte o con transferencia\nSuperficie: Lisa y no porosa",
+            "preview": "wall",
+            "is_popular": false,
+            "images": [
+                "wall-decals-1.webp"
+            ],
+            "options": [
+                {
+                    "key": "size",
+                    "type": "size",
+                    "label": "About how big?",
+                    "label_es": "¿Más o menos de qué tamaño?",
+                    "help": "A guess is fine.",
+                    "help_es": "Un aproximado está bien.",
+                    "choices": [],
+                    "is_required": false,
+                    "ask_when": ""
+                },
+                {
+                    "key": "photos",
+                    "type": "files",
+                    "label": "A photo of the wall",
+                    "label_es": "Una foto de la pared",
+                    "help": "Your phone is fine. We make the proof on it.",
+                    "help_es": "Con el celular basta. Hacemos la prueba sobre ella.",
+                    "choices": [],
+                    "is_required": false,
+                    "ask_when": ""
+                }
+            ]
+        }
+    ]
+}
