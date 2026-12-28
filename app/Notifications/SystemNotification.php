@@ -24,7 +24,8 @@ class SystemNotification extends Notification
         public ?int $designerId = null,
         public ?string $designerName = null,
         public ?string $detailKey = null,
-        public array $detailParams = []
+        public array $detailParams = [],
+        public ?int $leadId = null
     ) {}
 
     /**
@@ -68,6 +69,7 @@ class SystemNotification extends Notification
             'company_name' => $this->companyName,
             'task_name' => $this->taskName,
             'order_id' => $this->orderId,
+            'lead_id' => $this->leadId,
             'detail_text' => $this->detailText,
             'detail_key' => $this->detailKey,
             'detail_params' => $this->detailParams,

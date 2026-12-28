@@ -55,6 +55,7 @@ use App\Domain\Delivery\Models\Task;
 use App\Domain\Delivery\Support\PointsEstimator;
 use App\Domain\Delivery\Support\Roles;
 use App\Enums\UserRole;
+use App\Livewire\Concerns\AttachesApprovalEvidence;
 use App\Models\Media;
 use App\Models\OrderComment;
 use App\Models\User;
@@ -73,6 +74,8 @@ use Livewire\Component;
  */
 class DeliverablePanel extends Component
 {
+    use AttachesApprovalEvidence;
+
     public const TABS = ['tasks', 'approval', 'comments', 'timeline'];
 
     /** Newest attachments the panel loads; the rest stay in the Drive folder. */
@@ -577,19 +580,23 @@ class DeliverablePanel extends Component
         string $note = '',
         string $evidence = '',
         string $plannedDate = '',
-    ): void {
+    ): bool {
         $deliverable = $this->deliverable;
         $approvalSource = ApprovalSource::tryFrom($source);
 
         if ($deliverable === null || $deliverable->id !== $deliverableId || ! in_array($approvalSource, [ApprovalSource::CLIENT, ApprovalSource::MANAGER], true)) {
             $this->dispatch('toast', message: __('Choose how the client answered.'), type: 'error');
 
-            return;
+            return false;
         }
 
-        $parsedPlannedDate = $plannedDate !== '' ? CarbonImmutable::createFromFormat('Y-m-d', $plannedDate) ?: null : null;
+        if (($problem = $this->approvalProblem($note, $evidence, $plannedDate)) !== null) {
+            $this->dispatch('toast', message: $problem, type: 'error');
 
-        $this->attempt(function () use ($deliverable, $approvalSource, $measurementsConfirmed, $estimateApproved, $note, $evidence, $parsedPlannedDate): void {
+            return false;
+        }
+
+        $recorded = $this->attempt(function () use ($deliverable, $approvalSource, $measurementsConfirmed, $estimateApproved, $note, $evidence, $plannedDate): void {
             app(RecordClientApproval::class)(
                 $deliverable,
                 $approvalSource,
@@ -598,9 +605,17 @@ class DeliverablePanel extends Component
                 $this->blankToNull($note),
                 $this->blankToNull($evidence),
                 auth()->user(),
-                $parsedPlannedDate,
+                $this->plannedDateFrom($plannedDate),
             );
         }, $measurementsConfirmed && $estimateApproved ? __('Client approval recorded.') : __('Client approval recorded; the missing items block this deliverable.'));
+
+        if (! $recorded) {
+            // The panel's own notice sits behind the dialog, so say it on top.
+            $this->dispatch('toast', message: (string) $this->noticeText, type: 'error');
+            $this->dismissNotice();
+        }
+
+        return $recorded;
     }
 
     public function submitClientApproval(): void

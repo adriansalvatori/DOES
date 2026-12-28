@@ -20,73 +20,56 @@
         piece: { name: '', size: '', material: '', quantity: '', phaseId: '', assigneeId: '{{ $workOrder->assignee_id ?? '' }}' },
         phase: { name: '', date: '' },
         attach: { deliverableId: '{{ $defaultAttachDeliverableId }}', uploading: '', progress: 0, error: '' },
-        comment: { deliverableId: '{{ $defaultAttachDeliverableId }}', body: '', attachments: [], uploading: '', progress: 0, error: '', submitting: false },
+        comment: { deliverableId: '{{ $defaultAttachDeliverableId }}', body: '', attachments: [], lastKey: 0, uploading: '', progress: 0, error: '', submitting: false },
         open(kind) { this.dialog = kind; },
         close() { this.dialog = null; },
-        uploadToDrive(file, sessionUrl, onProgress) {
-            return new Promise((resolve, reject) => {
-                const request = new XMLHttpRequest();
-                request.open('PUT', sessionUrl);
-                request.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-                request.upload.onprogress = (event) => onProgress(event.lengthComputable ? Math.round(event.loaded / event.total * 100) : 0);
-                request.onload = () => {
-                    try {
-                        const id = JSON.parse(request.responseText).id;
-                        request.status < 300 && id ? resolve(id) : reject(new Error('upload'));
-                    } catch (error) {
-                        reject(error);
-                    }
-                };
-                request.onerror = () => reject(new Error('upload'));
-                request.send(file);
-            });
-        },
-        async uploadCommentImages(fileList) {
-            const targetDeliverableId = Number(this.comment.deliverableId || '{{ $defaultAttachDeliverableId }}');
-            if (! targetDeliverableId) { return; }
+        addCommentImages(fileList) {
             this.comment.error = '';
-            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-            for (const [index, rawFile] of Array.from(fileList || []).entries()) {
-                if (rawFile.type && ! rawFile.type.startsWith('image/')) { continue; }
-                const ext = ((rawFile.type || '').split('/')[1] || 'png').replace('jpeg', 'jpg');
-                const isGeneric = ! rawFile.name || /^image\.(png|jpe?g|webp|gif)$/i.test(rawFile.name);
-                const file = isGeneric
-                    ? new File([rawFile], `comment-image_${timestamp}_${index + 1}.${ext}`, { type: rawFile.type || 'image/png' })
-                    : rawFile;
-                this.comment.uploading = file.name;
-                this.comment.progress = 0;
-                const session = await $wire.prepareUpload(targetDeliverableId, file.name, file.type || 'image/png', file.size);
-                if (! session || ! session.url) {
-                    this.comment.error = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
-                    break;
-                }
-                try {
-                    const driveFileId = await this.uploadToDrive(file, session.url, (pct) => { this.comment.progress = pct; });
-                    this.comment.attachments.push({
-                        driveFileId,
-                        name: file.name,
-                        previewUrl: URL.createObjectURL(file),
-                    });
-                } catch (error) {
-                    this.comment.error = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
-                    break;
-                }
+            for (const file of Array.from(fileList || [])) {
+                if (file.type && ! file.type.startsWith('image/')) { continue; }
+                this.comment.attachments.push({ key: ++this.comment.lastKey, file, name: file.name, previewUrl: URL.createObjectURL(file), driveFileId: null, sentTo: null });
             }
-            this.comment.uploading = '';
-            this.comment.progress = 0;
         },
-        async pasteCommentImages(event) {
-            const clipboard = event.clipboardData || window.clipboardData;
-            if (! clipboard) { return; }
-            const images = [];
-            for (const item of Array.from(clipboard.items || [])) {
-                if (item.kind !== 'file' || ! (item.type || '').startsWith('image/')) { continue; }
-                const file = item.getAsFile();
-                if (file) { images.push(file); }
-            }
+        pasteCommentImages(event) {
+            const images = window.KudosClipboardFiles(event, 'comment-image').filter((file) => file.type.startsWith('image/'));
             if (images.length === 0) { return; }
             event.preventDefault();
-            await this.uploadCommentImages(images);
+            this.addCommentImages(images);
+        },
+        // Each deliverable has its own Drive folder, so images go up when the comment is posted, once its deliverable is settled.
+        async sendCommentImages(deliverableId) {
+            for (const item of this.comment.attachments.filter((each) => each.sentTo !== deliverableId)) {
+                this.comment.uploading = item.name;
+                this.comment.progress = 0;
+                const session = await $wire.prepareUpload(deliverableId, item.name, item.file.type || 'image/png', item.file.size);
+                if (! session || ! session.url) { return false; }
+                item.driveFileId = await window.KudosDriveUpload(item.file, session.url, (percent) => { this.comment.progress = percent; });
+                item.sentTo = deliverableId;
+            }
+            return true;
+        },
+        async postComment() {
+            const deliverableId = Number(this.comment.deliverableId || '{{ $defaultAttachDeliverableId }}');
+            if (this.comment.submitting || (this.comment.body.trim() === '' && this.comment.attachments.length === 0) || ! deliverableId) { return; }
+            this.comment.submitting = true;
+            this.comment.error = '';
+            try {
+                if (! await this.sendCommentImages(deliverableId)) {
+                    this.comment.error = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
+                    return;
+                }
+                this.comment.uploading = '';
+                if (await $wire.addComment(deliverableId, this.comment.body, this.comment.attachments.map((item) => item.driveFileId))) {
+                    this.comment.body = '';
+                    this.clearCommentAttachments();
+                }
+            } catch (error) {
+                this.comment.error = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
+            } finally {
+                this.comment.uploading = '';
+                this.comment.progress = 0;
+                this.comment.submitting = false;
+            }
         },
         removeCommentAttachment(index) {
             const removed = this.comment.attachments.splice(index, 1)[0];
@@ -113,7 +96,7 @@
                     break;
                 }
                 try {
-                    const driveFileId = await this.uploadToDrive(file, session.url, (pct) => { this.attach.progress = pct; });
+                    const driveFileId = await window.KudosDriveUpload(file, session.url, (pct) => { this.attach.progress = pct; });
                     await $wire.finishUpload(Number(this.attach.deliverableId), driveFileId);
                 } catch (error) {
                     this.attach.error = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
@@ -465,14 +448,7 @@
             @if($attachDeliverables->isNotEmpty())
                 <form class="border-b border-line px-4 py-3 space-y-2"
                       data-work-order-comment-form
-                      x-on:submit.prevent="
-                          const targetDeliverableId = Number(comment.deliverableId || '{{ $defaultAttachDeliverableId }}');
-                          if (comment.submitting || comment.uploading !== '' || (comment.body.trim() === '' && comment.attachments.length === 0) || ! targetDeliverableId) { return; }
-                          comment.submitting = true;
-                          $wire.addComment(targetDeliverableId, comment.body, comment.attachments.map((item) => item.driveFileId))
-                              .then((posted) => { if (posted) { comment.body = ''; clearCommentAttachments(); } })
-                              .finally(() => { comment.submitting = false; });
-                      ">
+                      x-on:submit.prevent="postComment()">
                     <label class="sr-only" for="wo-comment-body">{{ __('Write a comment') }}</label>
                     <textarea id="wo-comment-body"
                               x-model="comment.body"
@@ -482,10 +458,10 @@
                               placeholder="{{ __('Write a comment') }}"
                               @paste="pasteCommentImages($event)"></textarea>
                     <div x-show="comment.attachments.length > 0" x-cloak class="flex flex-wrap gap-2" data-work-order-comment-pending-images>
-                        <template x-for="(item, index) in comment.attachments" :key="item.driveFileId">
+                        <template x-for="(item, index) in comment.attachments" :key="item.key">
                             <div class="relative h-16 w-16 overflow-hidden rounded-control border border-line bg-sunken">
                                 <img :src="item.previewUrl" :alt="item.name" class="h-full w-full object-cover">
-                                <button type="button" @click="removeCommentAttachment(index)" class="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-stone-950/75 text-white transition hover:bg-stone-950" aria-label="{{ __('Remove image') }}" title="{{ __('Remove image') }}">
+                                <button type="button" @click="removeCommentAttachment(index)" x-show="! comment.submitting" class="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-stone-950/75 text-white transition hover:bg-stone-950" aria-label="{{ __('Remove image') }}" title="{{ __('Remove image') }}">
                                     <x-lucide-x class="h-3 w-3" aria-hidden="true" />
                                 </button>
                             </div>
@@ -500,12 +476,12 @@
                             <label class="ui-btn ui-btn-ghost ui-btn-sm cursor-pointer">
                                 <x-lucide-image class="h-3.5 w-3.5" aria-hidden="true" />
                                 <span>{{ __('Attach image') }}</span>
-                                <input type="file" accept="image/*" multiple class="sr-only" data-work-order-comment-image-input @change="uploadCommentImages($event.target.files); $event.target.value = ''" :disabled="comment.uploading !== ''">
+                                <input type="file" accept="image/*" multiple class="sr-only" data-work-order-comment-image-input @change="addCommentImages($event.target.files); $event.target.value = ''" :disabled="comment.submitting">
                             </label>
                             @if($attachDeliverables->count() > 1)
                                 <label class="flex items-center gap-2 text-meta text-ink-3">
                                     <span>{{ __('Deliverable') }}</span>
-                                    <select x-model="comment.deliverableId" class="ui-select !h-7 !w-auto max-w-[16rem] text-meta">
+                                    <select x-model="comment.deliverableId" :disabled="comment.submitting" class="ui-select !h-7 !w-auto max-w-[16rem] text-meta">
                                         @foreach($attachDeliverables as $option)
                                             <option value="{{ $option->id }}">{{ $option->task_name }}</option>
                                         @endforeach
@@ -515,7 +491,7 @@
                         </div>
                         <button type="submit"
                                 class="ui-btn ui-btn-primary ui-btn-sm"
-                                x-bind:disabled="comment.submitting || comment.uploading !== '' || (comment.body.trim() === '' && comment.attachments.length === 0) || ! (comment.deliverableId || '{{ $defaultAttachDeliverableId }}')">
+                                x-bind:disabled="comment.submitting || (comment.body.trim() === '' && comment.attachments.length === 0) || ! (comment.deliverableId || '{{ $defaultAttachDeliverableId }}')">
                             {{ __('Post comment') }}
                         </button>
                     </div>

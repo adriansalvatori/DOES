@@ -31,6 +31,7 @@ use App\Domain\Delivery\Models\WorkOrder;
 use App\Domain\Delivery\Support\Roles;
 use App\Domain\Delivery\Workflow\DeliverableWorkflow;
 use App\Domain\Delivery\Workflow\TransitionReason;
+use App\Livewire\Concerns\AttachesApprovalEvidence;
 use App\Models\Client;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -54,6 +55,8 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 class BoardPage extends Component
 {
+    use AttachesApprovalEvidence;
+
     #[Url(as: 'area')]
     public string $area = 'design';
 
@@ -269,18 +272,22 @@ class BoardPage extends Component
         string $note = '',
         string $evidence = '',
         string $plannedDate = '',
-    ): void {
+    ): bool {
         $approvalSource = ApprovalSource::tryFrom($source);
 
         if (! in_array($approvalSource, [ApprovalSource::CLIENT, ApprovalSource::MANAGER], true)) {
             $this->dispatch('toast', message: __('Choose how the client answered.'), type: 'error');
 
-            return;
+            return false;
         }
 
-        $parsedPlannedDate = $plannedDate !== '' ? CarbonImmutable::createFromFormat('Y-m-d', $plannedDate) ?: null : null;
+        if (($problem = $this->approvalProblem($note, $evidence, $plannedDate)) !== null) {
+            $this->dispatch('toast', message: $problem, type: 'error');
 
-        $this->run(
+            return false;
+        }
+
+        return $this->run(
             $deliverableId,
             fn (Deliverable $deliverable, User $actor) => app(RecordClientApproval::class)(
                 $deliverable,
@@ -290,7 +297,7 @@ class BoardPage extends Component
                 $this->noteOrNull($note),
                 $this->noteOrNull($evidence),
                 $actor,
-                $parsedPlannedDate,
+                $this->plannedDateFrom($plannedDate),
             ),
             $measurementsConfirmed && $estimateApproved
                 ? __('Client approval recorded.')
@@ -299,15 +306,15 @@ class BoardPage extends Component
     }
 
     #[Renderless]
-    public function resolveAndMove(int $deliverableId, string $status, string $note = ''): void
+    public function resolveAndMove(int $deliverableId, string $status, string $note = ''): bool
     {
         $target = DeliverableStatus::tryFrom($status);
 
         if ($target === null) {
-            return;
+            return false;
         }
 
-        $this->run($deliverableId, function (Deliverable $deliverable, User $actor) use ($target, $note): void {
+        return $this->run($deliverableId, function (Deliverable $deliverable, User $actor) use ($target, $note): void {
             $block = $deliverable->openBlock;
 
             if ($block === null) {
@@ -322,15 +329,15 @@ class BoardPage extends Component
     }
 
     #[Renderless]
-    public function resumeAndMove(int $deliverableId, string $status): void
+    public function resumeAndMove(int $deliverableId, string $status): bool
     {
         $target = DeliverableStatus::tryFrom($status);
 
         if ($target === null) {
-            return;
+            return false;
         }
 
-        $this->run($deliverableId, function (Deliverable $deliverable, User $actor) use ($target): void {
+        return $this->run($deliverableId, function (Deliverable $deliverable, User $actor) use ($target): void {
             DB::transaction(function () use ($deliverable, $target, $actor): void {
                 app(Resume::class)($deliverable, $actor);
                 app(MoveDeliverable::class)($deliverable->fresh(), $target, $actor);
@@ -339,9 +346,9 @@ class BoardPage extends Component
     }
 
     #[Renderless]
-    public function sendToClientAndMove(int $deliverableId, string $note = ''): void
+    public function sendToClientAndMove(int $deliverableId, string $note = ''): bool
     {
-        $this->run($deliverableId, function (Deliverable $deliverable, User $actor) use ($note): void {
+        return $this->run($deliverableId, function (Deliverable $deliverable, User $actor) use ($note): void {
             DB::transaction(function () use ($deliverable, $note, $actor): void {
                 $hasReviewerApproval = $deliverable->approvals()->standing()
                     ->whereIn('source', [ApprovalSource::REVIEWER->value, ApprovalSource::MANAGER->value])
@@ -357,17 +364,17 @@ class BoardPage extends Component
     }
 
     #[Renderless]
-    public function sendBackToDesign(int $deliverableId, string $note = ''): void
+    public function sendBackToDesign(int $deliverableId, string $note = ''): bool
     {
         $trimmed = trim($note);
 
         if ($trimmed === '') {
             $this->dispatch('toast', message: __('Say why it is going back to design.'), type: 'error');
 
-            return;
+            return false;
         }
 
-        $this->run($deliverableId, function (Deliverable $deliverable, User $actor) use ($trimmed): void {
+        return $this->run($deliverableId, function (Deliverable $deliverable, User $actor) use ($trimmed): void {
             if ($deliverable->status === DeliverableStatus::INTERNAL_REVIEW) {
                 app(RequestChangesByReviewer::class)($deliverable, $trimmed, $actor);
 
@@ -654,7 +661,7 @@ class BoardPage extends Component
      *
      * @param  Closure(Deliverable, User): mixed  $work
      */
-    private function run(int $deliverableId, Closure $work, string $success): void
+    private function run(int $deliverableId, Closure $work, string $success): bool
     {
         $actor = auth()->user();
         $deliverable = Deliverable::query()->with('openBlock')->find($deliverableId);
@@ -662,7 +669,7 @@ class BoardPage extends Component
         if ($deliverable === null || $actor === null) {
             $this->dispatch('toast', message: __('This deliverable no longer exists.'), type: 'error');
 
-            return;
+            return false;
         }
 
         $from = $deliverable->status;
@@ -675,16 +682,18 @@ class BoardPage extends Component
             $this->dispatch('toast', message: $exception->getMessage(), type: 'error');
             $this->refreshColumns([$from]);
 
-            return;
+            return false;
         } catch (AuthorizationException) {
             $this->dispatch('toast', message: __('You are not allowed to do this.'), type: 'error');
             $this->refreshColumns([$from]);
 
-            return;
+            return false;
         }
 
         $this->refreshColumns([$from, $deliverable->fresh()?->status ?? $from]);
         $this->dispatch('toast', message: $success);
+
+        return true;
     }
 
     /**

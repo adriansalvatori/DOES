@@ -5,6 +5,7 @@
 <div
     x-data="{
         open: false,
+        prompt: 0, // which opening of the dialog this is, so a late answer never touches the next one
         wireId: null,
         kind: null,
         deliverableId: null,
@@ -15,6 +16,10 @@
         note: '',
         noteError: '',
         needsReviewerApproval: false,
+        saving: false,
+        error: '',
+        uploading: '',
+        progress: 0,
         approval: {
             source: @js(\App\Domain\Delivery\Enums\ApprovalSource::CLIENT->value),
             measurementsConfirmed: true,
@@ -26,6 +31,7 @@
         todayDate: @js(now()->toDateString()),
         tomorrowDate: @js(now()->addDay()->toDateString()),
         show(detail) {
+            this.prompt++;
             this.wireId = detail.wireId ?? null;
             this.kind = detail.kind;
             this.deliverableId = detail.deliverableId;
@@ -35,6 +41,10 @@
             this.subtitle = detail.subtitle ?? '';
             this.note = '';
             this.noteError = '';
+            this.error = '';
+            this.saving = false;
+            this.uploading = '';
+            this.progress = 0;
             this.needsReviewerApproval = Boolean(detail.needsReviewerApproval);
             this.approval = {
                 source: @js(\App\Domain\Delivery\Enums\ApprovalSource::CLIENT->value),
@@ -49,42 +59,84 @@
             window.KudosModalStack?.bringToFront('board-transition-modal');
         },
         close() {
+            this.prompt++;
             this.open = false;
             this.kind = null;
             this.wireId = null;
             window.KudosModalStack?.unregister('board-transition-modal');
         },
-        submit() {
-            const target = this.wireId ? window.Livewire?.find(this.wireId) : null;
-            if (! target) {
-                this.close();
+        component() {
+            return this.wireId ? window.Livewire?.find(this.wireId) : null;
+        },
+        call() {
+            switch (this.kind) {
+                case 'client_approval':
+                    return ['recordClientApprovalAndMove', this.deliverableId, this.approval.source, Boolean(this.approval.measurementsConfirmed), Boolean(this.approval.estimateApproved), this.approval.note, this.approval.evidence, this.approval.plannedDate];
+                case 'resolve_and_move':
+                    return ['resolveAndMove', this.deliverableId, this.targetStatus, this.note];
+                case 'resume_and_move':
+                    return ['resumeAndMove', this.deliverableId, this.targetStatus];
+                case 'send_to_client':
+                    return ['sendToClientAndMove', this.deliverableId, this.note];
+                case 'send_back_to_design':
+                    return ['sendBackToDesign', this.deliverableId, this.note.trim()];
+            }
+        },
+        async submit() {
+            if (this.saving || this.uploading !== '') { return; }
+            this.error = '';
+            if (this.kind === 'send_back_to_design' && this.note.trim() === '') {
+                this.noteError = @js(__('Please enter a reason before moving back to design.'));
                 return;
             }
-            if (this.kind === 'client_approval') {
-                target.call(
-                    'recordClientApprovalAndMove',
-                    this.deliverableId,
-                    this.approval.source,
-                    Boolean(this.approval.measurementsConfirmed),
-                    Boolean(this.approval.estimateApproved),
-                    this.approval.note,
-                    this.approval.evidence,
-                    this.approval.plannedDate
-                );
-            } else if (this.kind === 'resolve_and_move') {
-                target.call('resolveAndMove', this.deliverableId, this.targetStatus, this.note);
-            } else if (this.kind === 'resume_and_move') {
-                target.call('resumeAndMove', this.deliverableId, this.targetStatus);
-            } else if (this.kind === 'send_to_client') {
-                target.call('sendToClientAndMove', this.deliverableId, this.note);
-            } else if (this.kind === 'send_back_to_design') {
-                if (this.note.trim() === '') {
-                    this.noteError = @js(__('Please enter a reason before moving back to design.'));
-                    return;
-                }
-                target.call('sendBackToDesign', this.deliverableId, this.note.trim());
+            const target = this.component();
+            if (! target) {
+                this.error = @js(__('This could not be saved. Reload the page and try again.'));
+                return;
             }
-            this.close();
+            // Stays open until the server says yes, so nothing typed is lost when it refuses.
+            const prompt = this.prompt;
+            this.saving = true;
+            let saved = false;
+            try {
+                saved = await target.call(...this.call());
+            } catch (error) {
+                if (prompt === this.prompt) { this.error = @js(__('This could not be saved. Reload the page and try again.')); }
+            }
+            if (prompt !== this.prompt) { return; }
+            this.saving = false;
+            if (saved) { this.close(); }
+        },
+        async pasteEvidence(event) {
+            const files = window.KudosClipboardFiles(event, 'approval-evidence');
+            const target = this.component();
+            if (files.length === 0 || ! target || this.uploading !== '') { return; }
+            event.preventDefault();
+            const prompt = this.prompt;
+            const deliverableId = this.deliverableId;
+            this.error = '';
+            for (const file of files) {
+                this.uploading = file.name;
+                this.progress = 0;
+                let attached = false;
+                try {
+                    const session = await target.call('prepareEvidenceUpload', deliverableId, file.name, file.type || 'application/octet-stream', file.size);
+                    if (session?.url) {
+                        const driveFileId = await window.KudosDriveUpload(file, session.url, (percent) => { if (prompt === this.prompt) { this.progress = percent; } });
+                        attached = await target.call('attachEvidence', deliverableId, driveFileId);
+                    }
+                } catch (error) {
+                    attached = false;
+                }
+                if (prompt !== this.prompt) { return; }
+                if (! attached) {
+                    this.error = @js(__('The file could not be sent to Google Drive. Try again in a moment.'));
+                    break;
+                }
+                this.approval.evidence = [this.approval.evidence.trim(), file.name].filter(Boolean).join(', ');
+            }
+            this.uploading = '';
+            this.progress = 0;
         },
     }"
     @board-transition-prompt.window="show($event.detail)"
@@ -96,7 +148,8 @@
     data-board-transition-modal>
     <div class="fixed inset-0 bg-black/40" @click="close()"></div>
     <form @submit.prevent="submit()" role="dialog" aria-modal="true" :aria-label="title"
-          class="relative w-full max-w-md bg-surface border border-line rounded-card shadow-menu p-5 space-y-4">
+          x-trap="open"
+          class="relative w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface border border-line rounded-card shadow-menu p-5 space-y-4">
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
                 <h2 class="text-section font-semibold text-ink" x-text="title"></h2>
@@ -110,7 +163,7 @@
         <template x-if="kind === 'client_approval'">
             <div class="space-y-3">
                 <p class="text-body text-ink-2">{{ __('Record the client approval to move this deliverable to the next step.') }}</p>
-                <x-deliverables.client-approval-fields id-prefix="board-approval" mode="alpine" />
+                <x-deliverables.client-approval-fields id-prefix="board-approval" />
                 <div class="space-y-1.5 pt-2 border-t border-line">
                     <label class="ui-label" for="board-approval-planned">{{ __('Planned date (optional)') }}</label>
                     <p class="text-meta text-ink-3">{{ __('Assign a planned date to the next task so it appears in the Weekly Planner.') }}</p>
@@ -133,7 +186,7 @@
                             :aria-pressed="(approval.plannedDate === tomorrowDate).toString()"
                             :class="{ 'ui-btn-primary': approval.plannedDate === tomorrowDate, 'ui-btn-secondary': approval.plannedDate !== tomorrowDate }"
                             class="ui-btn ui-btn-sm shrink-0">{{ __('Tomorrow') }}</button>
-                        <input id="board-approval-planned" type="date" x-model="approval.plannedDate" class="ui-input min-w-0 flex-1">
+                        <input id="board-approval-planned" type="date" :min="todayDate" x-model="approval.plannedDate" class="ui-input min-w-0 flex-1">
                     </div>
                 </div>
             </div>
@@ -176,9 +229,11 @@
             </div>
         </template>
 
+        <p x-show="error !== ''" x-text="error" class="text-body text-danger" role="alert"></p>
+
         <div class="flex justify-end gap-2 pt-1">
             <button type="button" class="ui-btn ui-btn-secondary" @click="close()">{{ __('Cancel') }}</button>
-            <button type="submit" class="ui-btn ui-btn-primary">
+            <button type="submit" class="ui-btn ui-btn-primary" :disabled="saving || uploading !== ''">
                 <span x-show="kind === 'client_approval'">{{ __('Record & move') }}</span>
                 <span x-show="kind === 'resolve_and_move'">{{ __('Resolve & move') }}</span>
                 <span x-show="kind === 'resume_and_move'">{{ __('Resume & move') }}</span>

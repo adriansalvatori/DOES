@@ -94,14 +94,7 @@ class RecordClientApproval
 
             $moved = $this->advancer->advanceIfApproved($deliverable, $actor);
             if ($moved && $plannedDate !== null) {
-                $deliverable->tasks()
-                    ->whereNull('scheduled_date')
-                    ->get()
-                    ->each(function (Task $task) use ($plannedDate, $actor): void {
-                        if ($actor === null || Gate::forUser($actor)->allows('plan', $task)) {
-                            ($this->rescheduleTask)($task, $plannedDate, $actor);
-                        }
-                    });
+                $this->planNextTask($deliverable, $plannedDate, $actor);
             }
             if (! $moved) {
                 $this->projection->project($deliverable);
@@ -138,6 +131,25 @@ class RecordClientApproval
                 'raised_by' => $actor?->getKey(),
                 'raised_at' => now(),
             ]);
+        }
+    }
+
+    /**
+     * Plans only the task that comes next: the open gate of the new stage, or else the first open task without a day.
+     */
+    private function planNextTask(Deliverable $deliverable, CarbonInterface $plannedDate, ?User $actor): void
+    {
+        $open = $deliverable->tasks()
+            ->whereNull('scheduled_date')
+            ->where('status', '!=', 'done')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $next = $open->first(fn (Task $task): bool => $task->advances_to !== null) ?? $open->first();
+
+        if ($next !== null && ($actor === null || Gate::forUser($actor)->allows('plan', $next))) {
+            ($this->rescheduleTask)($next, $plannedDate, $actor);
         }
     }
 }

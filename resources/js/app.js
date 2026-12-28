@@ -3,6 +3,7 @@ import './plan-week.js';
 import './passkeys.js';
 import './overview-grid.js';
 import './media-viewer.js';
+import './drive-upload.js';
 
 /**
  * Translate a UI string using the dictionary rendered by the layout (window.KudosI18n).

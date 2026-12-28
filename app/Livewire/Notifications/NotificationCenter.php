@@ -44,6 +44,13 @@ class NotificationCenter extends Component
         if ($notification) {
             $notification->markAsRead();
 
+            if (isset($notification->data['lead_id'])) {
+                $this->open = false;
+                $this->redirectRoute('leads', ['lead' => (int) $notification->data['lead_id']], navigate: true);
+
+                return;
+            }
+
             if (isset($notification->data['order_id'])) {
                 $this->dispatch('open-deliverable', deliverableId: (int) $notification->data['order_id']);
                 $this->open = false;

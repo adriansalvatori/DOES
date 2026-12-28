@@ -94,61 +94,6 @@
             await this.uploadFileList(input.files || []);
             input.value = '';
         },
-        async pasteApprovalFiles(event) {
-            const clipboard = event.clipboardData || window.clipboardData;
-            if (! clipboard) { return; }
-
-            const files = [];
-            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-
-            for (const [index, item] of Array.from(clipboard.items || []).entries()) {
-                if (item.kind !== 'file') { continue; }
-                const file = item.getAsFile();
-                if (! file) { continue; }
-
-                const ext = (file.type.split('/')[1] || 'bin').replace('jpeg', 'jpg');
-                const isGenericImage = /^image\.(png|jpe?g|webp|gif)$/i.test(file.name || '');
-                const finalFile = (! file.name || isGenericImage)
-                    ? new File([file], `approval-evidence_${timestamp}_${index + 1}.${ext}`, { type: file.type || 'application/octet-stream' })
-                    : file;
-
-                files.push(finalFile);
-            }
-
-            if (files.length === 0) {
-                for (const file of Array.from(clipboard.files || [])) {
-                    files.push(file);
-                }
-            }
-
-            if (files.length === 0) { return; }
-
-            event.preventDefault();
-            const uploadedNames = await this.uploadFileList(files);
-            if (uploadedNames.length > 0) {
-                const current = ($wire.approvalEvidence || '').trim();
-                const joined = uploadedNames.join(', ');
-                $wire.approvalEvidence = current ? `${current}, ${joined}` : joined;
-            }
-        },
-        uploadToDrive(file, sessionUrl, onProgress) {
-            return new Promise((resolve, reject) => {
-                const request = new XMLHttpRequest();
-                request.open('PUT', sessionUrl);
-                request.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-                request.upload.onprogress = (event) => onProgress(event.lengthComputable ? Math.round(event.loaded / event.total * 100) : 0);
-                request.onload = () => {
-                    try {
-                        const id = JSON.parse(request.responseText).id;
-                        request.status < 300 && id ? resolve(id) : reject(new Error('upload'));
-                    } catch (error) {
-                        reject(error);
-                    }
-                };
-                request.onerror = () => reject(new Error('upload'));
-                request.send(file);
-            });
-        },
         async uploadCommentImages(fileList) {
             this.commentUploadError = '';
             const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -168,7 +113,7 @@
                     break;
                 }
                 try {
-                    const driveFileId = await this.uploadToDrive(file, session.url, (pct) => { this.commentProgress = pct; });
+                    const driveFileId = await window.KudosDriveUpload(file, session.url, (pct) => { this.commentProgress = pct; });
                     this.commentAttachments.push({
                         driveFileId,
                         name: file.name,
@@ -229,7 +174,7 @@
                     break;
                 }
                 try {
-                    const driveFileId = await this.uploadToDrive(file, session.url, (pct) => { this.progress = pct; });
+                    const driveFileId = await window.KudosDriveUpload(file, session.url, (pct) => { this.progress = pct; });
                     await $wire.finishUpload(driveFileId);
                     uploadedNames.push(file.name);
                 } catch (error) {

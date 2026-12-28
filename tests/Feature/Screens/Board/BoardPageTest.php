@@ -11,6 +11,7 @@ use App\Domain\Delivery\Models\Block;
 use App\Domain\Delivery\Models\Deliverable;
 use App\Domain\Delivery\Models\Hold;
 use App\Domain\Delivery\Models\Receipt;
+use App\Domain\Delivery\Models\Task;
 use App\Domain\Delivery\Models\WorkOrder;
 use App\Enums\CoreStatus;
 use App\Livewire\Board\BoardPage;
@@ -109,15 +110,7 @@ class BoardPageTest extends DeliveryTestCase
         Livewire::actingAs($this->manager())->test(BoardPage::class)
             ->assertSee('On hold · No response')
             ->assertSee('Planned today')
-            ->assertSeeHtml('bg-transparent');
-    }
-
-    public function test_non_held_cards_have_surface_fill(): void
-    {
-        $this->deliverable(DeliverableStatus::CLIENT_REVIEW, ['task_name' => 'Active review card']);
-
-        Livewire::actingAs($this->manager())->test(BoardPage::class)
-            ->assertSee('Active review card')
+            ->assertSeeHtml('border-dashed border-line-strong')
             ->assertDontSeeHtml('bg-transparent');
     }
 
@@ -512,6 +505,37 @@ class BoardPageTest extends DeliveryTestCase
         $fresh = $deliverable->fresh();
         $this->assertSame(DeliverableStatus::PRODUCTION_FILES, $fresh->status);
         $this->assertSame(0, $fresh->tasks()->whereNotNull('scheduled_date')->count());
+    }
+
+    public function test_the_planned_date_goes_only_to_the_next_task(): void
+    {
+        $deliverable = $this->deliverable(DeliverableStatus::CLIENT_REVIEW);
+        $finished = Task::factory()->done()->create(['order_id' => $deliverable->id]);
+        $later = Task::factory()->create(['order_id' => $deliverable->id]);
+
+        $this->board($this->manager())
+            ->call('recordClientApprovalAndMove', $deliverable->id, 'client', true, true, '', '', now()->addDay()->toDateString())
+            ->assertReturned(true);
+
+        $planned = $deliverable->tasks()->whereNotNull('scheduled_date')->sole();
+        $this->assertNotNull($planned->advances_to, 'The gate of the new stage comes next.');
+        $this->assertNull($finished->fresh()->scheduled_date);
+        $this->assertNull($later->fresh()->scheduled_date);
+    }
+
+    public function test_a_refused_approval_reports_failure_so_the_dialog_stays_open(): void
+    {
+        $deliverable = $this->deliverable(DeliverableStatus::CLIENT_REVIEW);
+        $board = $this->board($this->manager());
+
+        foreach ([[str_repeat('x', 1001), '', ''], ['', '', now()->subDay()->toDateString()], ['', '', 'nope']] as [$note, $evidence, $date]) {
+            $board->call('recordClientApprovalAndMove', $deliverable->id, 'client', true, true, $note, $evidence, $date)
+                ->assertReturned(false)
+                ->assertDispatched('toast', type: 'error');
+        }
+
+        $this->assertSame(DeliverableStatus::CLIENT_REVIEW, $deliverable->fresh()->status);
+        $board->call('sendBackToDesign', $deliverable->id, ' ')->assertReturned(false);
     }
 
     public function test_moving_a_blocked_card_forward_prompts_to_resolve_and_moves(): void

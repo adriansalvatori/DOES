@@ -1,6 +1,7 @@
 @php($desk = $this->desk)
 <div class="space-y-3">
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <x-today.stat :label="__('New leads')" :value="$desk['newLeads']" :tone="$desk['newLeads'] > 0 ? 'warn' : 'ok'" :hint="__('waiting for a first answer')" :href="route('leads', ['tab' => 'new'])" />
         <x-today.stat :label="__('New this week')" :value="$desk['newThisWeek']->count()" :hint="__('work orders created')" :href="route('work-orders.index')" />
         <x-today.stat :label="__('To invoice')" :value="$desk['toInvoiceTotal']" :tone="$desk['toInvoiceTotal'] > 0 ? 'warn' : 'ok'" :hint="__('finished, estimate not invoiced')" :href="route('overview', ['tab' => 'done', 'review' => 'NONE'])" />
         <x-today.stat :label="__('Clients with open work')" :value="$desk['topClients']->count()" :hint="__('top clients by open work orders')" />

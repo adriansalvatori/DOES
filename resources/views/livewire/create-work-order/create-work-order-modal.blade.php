@@ -258,6 +258,13 @@
                             <label class="ui-label" for="cw-trello">{{ __('Trello card link (reference)') }}</label>
                             <input id="cw-trello" type="text" wire:model="trelloLink" placeholder="trello.com/c/…" class="ui-input">
                         </div>
+                        @if($leadId)
+                            <div class="sm:col-span-2">
+                                <label for="cw-notes" class="ui-label">{{ __('What they asked for') }}</label>
+                                <textarea id="cw-notes" wire:model="notes" rows="6" class="ui-input"></textarea>
+                                <p class="mt-1 text-meta text-ink-3">{{ __('From the website lead. Saved in the work order’s notes. Give the contact a name to keep their phone and email.') }}</p>
+                            </div>
+                        @endif
                     </div>
                 </div>
 

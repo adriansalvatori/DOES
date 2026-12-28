@@ -1,5 +1,6 @@
 {{--
     One board card. Color means health only: danger/warn on the due chip, warn on blocked, info on hold.
+    A held card has a dashed edge and stays solid: a see-through card reads as a leftover, above all while it is dragged.
     The "..." button opens the board's single shared menu (<x-board.card-menu>).
     Usage: <x-board.card :card="$deliverable" :colors="$designerColors" />
     Inside a work-order group the header carries the WO tag and company, so pass :show-work-order="false": the card then leads with the task.
@@ -32,9 +33,9 @@
 
 <div
     {{ $attributes->class([
-        'group border border-line rounded-card p-3 flex flex-col gap-1.5 cursor-pointer select-none transition hover:border-line-strong hover:shadow-menu active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
-        'bg-transparent' => $hold !== null,
-        'bg-surface' => $hold === null,
+        'group border bg-surface rounded-card p-3 flex flex-col gap-1.5 cursor-pointer select-none transition hover:border-line-strong hover:shadow-menu active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
+        'border-dashed border-line-strong' => $hold !== null,
+        'border-line' => $hold === null,
     ]) }}
     tabindex="0"
     draggable="true"
